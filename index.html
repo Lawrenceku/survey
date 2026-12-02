@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Survey API base URL. Empty = same server that serves this page. -->
+<meta name="survey-api" content="" />
+<title>Rookbase · WhatsApp flow comparison</title>
+<style>
+  :root {
+    --wa-teal: #008069;
+    --wa-green: #25d366;
+    --wa-btn: #1daa61;
+    --wa-link: #027eb5;
+    --wa-bg: #efeae2;
+    --wa-out: #d9fdd3;
+    --wa-in: #ffffff;
+    --wa-text: #111b21;
+    --wa-sub: #667781;
+    --wa-line: #e9edef;
+    --wa-tick: #53bdeb;
+    --page: #f0f2f5;
+    --font: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--font);
+    color: var(--wa-text);
+    background: #fff;
+    min-height: 100vh;
+  }
+  button { font-family: inherit; }
+
+  /* ── Top controls ───────────────────────────── */
+  .topbar { display: flex; justify-content: center; padding: 16px 20px 0; }
+  .toggle { display: inline-flex; background: #f0f2f5; border-radius: 999px; padding: 3px; gap: 2px; }
+  .toggle button {
+    border: 0; background: transparent; color: #54656f; padding: 7px 18px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 500; cursor: pointer;
+  }
+  .toggle button.on { background: #fff; color: var(--wa-text); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .review-btn {
+    position: fixed; top: 16px; right: 20px; border: 1px solid #d1d7db; background: #fff; color: #3b4a54;
+    border-radius: 999px; padding: 7px 14px; font-size: 13.5px; cursor: pointer; z-index: 70;
+  }
+  .review-btn.on { background: #f0f2f5; }
+
+  /* ── Layout ─────────────────────────────────── */
+  .stage { display: flex; justify-content: center; padding: 16px 20px 32px; }
+  .panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 360px; max-width: 100%; background: #fff; z-index: 60;
+    border-left: 1px solid #e9edef; box-shadow: -8px 0 24px rgba(11,20,26,.08); overflow-y: auto;
+    padding: 64px 18px 24px; display: flex; flex-direction: column; gap: 14px;
+    transform: translateX(100%); transition: transform .25s ease;
+  }
+  .panel.open { transform: none; }
+  .panel .card { box-shadow: none; border: 1px solid #e9edef; }
+  .card {
+    background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(11,20,26,.12);
+    font-size: 13.5px; line-height: 1.5;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 15px; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--wa-sub); font-weight: 600; }
+  .card p { margin: 0 0 8px; color: #3b4a54; }
+  .card code { font-size: 11.5px; background: #f0f2f5; padding: 1px 5px; border-radius: 4px; color: #3b4a54; word-break: break-all; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #d9fdd3; color: #0a5c36; margin-bottom: 8px; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .quick button {
+    border: 1px solid #d1d7db; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; color: var(--wa-teal);
+  }
+  .quick button:hover { background: #f0f2f5; }
+  .quick button.reset { color: #c0392b; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .stat { background: #f7f8fa; border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 20px; font-weight: 600; color: var(--wa-text); }
+  .stat span { font-size: 11px; color: var(--wa-sub); }
+  table.tasks { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.tasks th { text-align: left; color: var(--wa-sub); font-weight: 500; padding: 4px 4px; border-bottom: 1px solid var(--wa-line); }
+  table.tasks td { padding: 5px 4px; border-bottom: 1px solid #f3f4f5; }
+  table.tasks td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--wa-sub); font-size: 12.5px; }
+  .rate { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
+  .stars { display: flex; gap: 2px; }
+  .stars button { border: 0; background: none; font-size: 19px; cursor: pointer; color: #d1d7db; padding: 0 1px; line-height: 1; }
+  .stars button.on { color: #f5b301; }
+  textarea.notes {
+    width: 100%; min-height: 64px; margin-top: 8px; border: 1px solid #d1d7db; border-radius: 8px; padding: 8px; font: inherit; font-size: 13px; resize: vertical;
+  }
+  .prefer { display: flex; gap: 6px; margin: 6px 0 10px; }
+  .prefer button {
+    flex: 1; border: 1px solid #d1d7db; background: #fff; border-radius: 8px; padding: 8px; font-size: 12.5px; cursor: pointer;
+  }
+  .prefer button.on { border-color: var(--wa-btn); background: #e7f8ee; color: #0a5c36; font-weight: 600; }
+  .export { width: 100%; border: 0; background: var(--wa-teal); color: #fff; border-radius: 8px; padding: 9px; font-size: 13px; cursor: pointer; }
+  .export:disabled { opacity: .6; cursor: default; }
+  .fb-note { font-size: 11.5px; color: var(--wa-sub); margin-top: 8px; text-align: center; }
+
+  /* ── Phone ──────────────────────────────────── */
+  .phone {
+    width: 392px; height: 820px; border-radius: 54px; background: #0b0b0c; padding: 12px;
+    box-shadow: 0 30px 60px rgba(11,20,26,.25), inset 0 0 0 2px #2a2a2d; flex: none;
+  }
+  .screen {
+    position: relative; width: 100%; height: 100%; border-radius: 43px; overflow: hidden;
+    background: var(--wa-bg); display: flex; flex-direction: column;
+  }
+  .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 112px; height: 32px; background: #000; border-radius: 20px; z-index: 50; }
+  .statusbar {
+    height: 50px; padding: 16px 30px 0 36px; display: flex; justify-content: space-between; align-items: center;
+    background: #fff; font-weight: 600; font-size: 15px; flex: none;
+  }
+  .statusbar .icons { display: flex; gap: 6px; align-items: center; }
+  .statusbar svg { height: 12px; }
+  .wa-head {
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px 8px 6px; background: #fff;
+    border-bottom: 1px solid var(--wa-line); flex: none;
+  }
+  .wa-head .back { width: 26px; color: #007aff; display: flex; align-items: center; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%; background: #0b3d2e; color: #fff; display: grid; place-items: center;
+    font-weight: 700; font-size: 16px; flex: none;
+  }
+  .wa-head .who { flex: 1; min-width: 0; }
+  .wa-head .name { font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 4px; }
+  .wa-head .name svg { width: 15px; height: 15px; }
+  .wa-head .sub { font-size: 12px; color: var(--wa-sub); height: 15px; }
+  .wa-head .sub.typing { color: var(--wa-btn); }
+  .wa-head .acts { display: flex; gap: 18px; color: #007aff; padding-right: 6px; }
+  .wa-head .acts svg { width: 22px; height: 22px; }
+
+  .chats { flex: 1; position: relative; min-height: 0; }
+  .chat {
+    position: absolute; inset: 0; overflow-y: auto; padding: 10px 14px 14px;
+    background-color: var(--wa-bg);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23d6cfc4' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round' opacity='.75'%3E%3Ccircle cx='18' cy='20' r='7'/%3E%3Cpath d='M48 12l6 10h-12z'/%3E%3Crect x='80' y='12' width='14' height='10' rx='3'/%3E%3Cpath d='M12 60c6-6 12 6 18 0'/%3E%3Cpath d='M58 52v14M51 59h14'/%3E%3Ccircle cx='96' cy='60' r='4'/%3E%3Cpath d='M20 96l8-6 8 6-8 6z'/%3E%3Cpath d='M56 92a8 8 0 1 0 12 6'/%3E%3Cpath d='M88 90h16M92 98h10'/%3E%3C/g%3E%3C/svg%3E");
+    scrollbar-width: thin;
+  }
+  .chat.hidden { display: none; }
+  .sys {
+    display: flex; justify-content: center; margin: 6px 0 10px;
+  }
+  .sys span {
+    background: #fff; color: #54656f; font-size: 12px; padding: 5px 10px; border-radius: 8px; box-shadow: 0 1px .5px rgba(11,20,26,.13);
+  }
+  .sys.enc span { background: #ffeecd; color: #54656f; text-align: center; max-width: 290px; line-height: 1.4; font-size: 11.5px; }
+
+  .row { display: flex; flex-direction: column; margin-top: 2px; }
+  .row.in { align-items: flex-start; }
+  .row.out { align-items: flex-end; }
+  .row.first { margin-top: 10px; }
+  .bubble {
+    position: relative; max-width: 86%; padding: 6px 8px 8px 9px; border-radius: 8px; font-size: 14.5px; line-height: 1.38;
+    box-shadow: 0 1px .5px rgba(11,20,26,.13); word-wrap: break-word; overflow-wrap: anywhere;
+  }
+  .in .bubble { background: var(--wa-in); }
+  .out .bubble { background: var(--wa-out); }
+  .row.first.in .bubble { border-top-left-radius: 0; }
+  .row.first.out .bubble { border-top-right-radius: 0; }
+  .row.first.in .bubble::before, .row.first.out .bubble::before {
+    content: ""; position: absolute; top: 0; width: 8px; height: 13px;
+  }
+  .row.first.in .bubble::before { left: -8px; background: var(--wa-in); clip-path: polygon(100% 0, 0 0, 100% 100%); }
+  .row.first.out .bubble::before { right: -8px; background: var(--wa-out); clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .bubble .hdr { font-weight: 700; margin-bottom: 3px; }
+  .bubble .ftr { color: var(--wa-sub); font-size: 13px; margin-top: 4px; }
+  .bubble code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: rgba(0,0,0,.04); padding: 0 3px; border-radius: 3px; }
+  .meta {
+    float: right; margin: 6px 0 -4px 10px; font-size: 11px; color: var(--wa-sub); display: inline-flex; align-items: center; gap: 3px; position: relative; top: 4px;
+  }
+  .meta svg { width: 16px; height: 11px; color: var(--wa-tick); }
+  .bubble.interactive { padding-bottom: 0; min-width: 240px; }
+  .bubble .body-wrap { padding-bottom: 8px; }
+  .ia-btn {
+    display: flex; align-items: center; justify-content: center; gap: 7px; border-top: 1px solid var(--wa-line);
+    margin: 0 -8px 0 -9px; padding: 11px; color: var(--wa-link); font-size: 14.5px; font-weight: 500; cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: calc(100% + 17px);
+  }
+  .ia-btn svg { width: 17px; height: 17px; }
+  .ia-btn:hover { background: rgba(0,0,0,.025); }
+  .ia-btn.done { color: var(--wa-sub); cursor: default; }
+  .reply-btns { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; max-width: 86%; min-width: 240px; }
+  .reply-btns button {
+    background: #fff; border: 0; border-radius: 8px; padding: 10px; color: var(--wa-link); font-size: 14.5px; font-weight: 500;
+    box-shadow: 0 1px .5px rgba(11,20,26,.13); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .reply-btns button svg { width: 15px; height: 15px; }
+  .reply-btns button:hover { background: #f7f8fa; }
+  .quote {
+    background: rgba(0,0,0,.05); border-left: 4px solid #06cf9c; border-radius: 6px; padding: 5px 8px; margin: -2px -4px 5px -5px; font-size: 13px;
+  }
+  .quote b { color: #06cf9c; display: block; font-size: 12.5px; }
+  .quote span { color: var(--wa-sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .out .listreply small { display: block; color: var(--wa-sub); font-size: 12.5px; }
+  .flowreply { min-width: 210px; }
+  .flowreply .fr-top { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; border-bottom: 1px solid rgba(0,0,0,.08); }
+  .flowreply .fr-ico { width: 32px; height: 32px; border-radius: 8px; background: rgba(0,0,0,.06); display: grid; place-items: center; color: var(--wa-teal); }
+  .flowreply .fr-ico svg { width: 18px; height: 18px; }
+  .flowreply .fr-t b { display: block; font-size: 14px; }
+  .flowreply .fr-t span { font-size: 12.5px; color: var(--wa-sub); }
+  .flowreply .fr-view { display: block; text-align: center; color: var(--wa-link); padding: 8px 0 0; font-size: 14px; cursor: pointer; background: none; border: 0; width: 100%; }
+  .flowreply dl { margin: 6px 0 0; font-size: 13px; display: none; }
+  .flowreply.open dl { display: block; }
+  .flowreply dt { color: var(--wa-sub); font-size: 12px; }
+  .flowreply dd { margin: 0 0 4px; }
+
+  .typing-row .bubble { padding: 12px 14px; }
+  .dots { display: flex; gap: 4px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: #9aa5ab; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+
+  /* input bar */
+  .inputbar {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px 26px; background: #f6f6f6; flex: none;
+  }
+  .inputbar .plus { color: #007aff; width: 28px; display: grid; place-items: center; }
+  .inputbar .field {
+    flex: 1; display: flex; align-items: center; background: #fff; border-radius: 20px; border: 1px solid #e2e2e2; padding: 0 10px; height: 36px;
+  }
+  .inputbar input { flex: 1; border: 0; outline: none; font: inherit; font-size: 15px; background: transparent; }
+  .inputbar .field svg { width: 20px; height: 20px; color: #8696a0; }
+  .inputbar .ic { color: #007aff; display: grid; place-items: center; width: 26px; }
+  .inputbar .ic svg, .inputbar .plus svg { width: 22px; height: 22px; }
+  .sendbtn {
+    width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--wa-btn); color: #fff; display: none; place-items: center; cursor: pointer;
+  }
+  .sendbtn svg { width: 18px; height: 18px; }
+  .inputbar.has-text .sendbtn { display: grid; }
+  .inputbar.has-text .hide-on-text { display: none; }
+
+  /* ── Sheets (list + flow) ───────────────────── */
+  .overlay {
+    position: absolute; inset: 0; background: rgba(11,20,26,.4); z-index: 40; display: flex; align-items: flex-end;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    background: #fff; width: 100%; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; max-height: 92%;
+    transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+  }
+  .overlay.show .sheet { transform: none; }
+  .sheet .grab { width: 36px; height: 5px; background: #d1d7db; border-radius: 3px; margin: 8px auto 2px; flex: none; }
+  .sheet-head { display: flex; align-items: center; gap: 12px; padding: 8px 16px 12px; border-bottom: 1px solid var(--wa-line); flex: none; }
+  .sheet-head .x { border: 0; background: none; cursor: pointer; padding: 4px; color: #54656f; display: grid; place-items: center; }
+  .sheet-head .x svg { width: 22px; height: 22px; }
+  .sheet-head .t { flex: 1; font-weight: 600; font-size: 17px; }
+  .sheet-head .more { color: #54656f; }
+  .sheet-head .more svg { width: 20px; height: 20px; }
+  .sheet-body { overflow-y: auto; padding: 4px 0 8px; flex: 1; min-height: 0; }
+  .list-sec { padding: 14px 20px 4px; font-size: 13px; color: var(--wa-teal); font-weight: 500; }
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 11px 20px; cursor: pointer; }
+  .list-row:hover { background: #f5f6f6; }
+  .list-row .txt { flex: 1; }
+  .list-row .txt b { font-weight: 400; font-size: 15.5px; display: block; }
+  .list-row .txt span { font-size: 13px; color: var(--wa-sub); }
+  .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #8696a0; flex: none; position: relative; }
+  .on > .radio, .radio.on { border-color: var(--wa-btn); }
+  .on > .radio::after, .radio.on::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--wa-btn); }
+  .sheet-foot { padding: 10px 16px 28px; border-top: 1px solid var(--wa-line); flex: none; }
+  .wa-cta {
+    width: 100%; border: 0; border-radius: 999px; background: var(--wa-btn); color: #fff; font-size: 15.5px; font-weight: 600; padding: 13px; cursor: pointer;
+  }
+  .wa-cta:disabled { background: #e9edef; color: #a6b0b5; cursor: not-allowed; }
+  .managed { text-align: center; font-size: 12px; color: var(--wa-sub); margin-top: 10px; }
+  .managed a { color: var(--wa-link); text-decoration: none; }
+
+  /* flow sheet */
+  .sheet.flow { height: 92%; }
+  .flow-body { padding: 16px 20px 20px; }
+  .fl-sub { font-weight: 700; font-size: 17px; margin: 14px 0 6px; }
+  .fl-sub:first-child { margin-top: 0; }
+  .fl-head { font-weight: 700; font-size: 21px; margin: 0 0 10px; }
+  .fl-body { font-size: 15px; margin: 4px 0; line-height: 1.45; }
+  .fl-cap { font-size: 13.5px; color: #3b4a54; margin: 4px 0; }
+  .fl-space { height: 14px; }
+  .fl-optin { display: flex; align-items: center; gap: 12px; padding: 8px 0 10px; cursor: pointer; font-size: 15px; }
+  .cbox { width: 20px; height: 20px; border: 2px solid #8696a0; border-radius: 4px; flex: none; display: grid; place-items: center; }
+  .cbox svg { width: 14px; height: 14px; color: #fff; display: none; }
+  .fl-optin.on .cbox { background: var(--wa-btn); border-color: var(--wa-btn); }
+  .fl-optin.on .cbox svg { display: block; }
+  .fl-label { font-size: 15px; font-weight: 500; margin: 14px 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1px solid #d1d7db; background: #fff; border-radius: 8px; padding: 8px 14px; font-size: 14.5px; cursor: pointer; color: var(--wa-text);
+  }
+  .chip.on { background: #e7f8ee; border-color: var(--wa-btn); color: #0a5c36; }
+  .fl-link { display: inline-block; color: var(--wa-link); font-size: 15px; margin: 14px 0 4px; cursor: pointer; font-weight: 500; }
+  .fl-field { position: relative; margin: 18px 0 4px; }
+  .fl-field input, .fl-field .dd {
+    width: 100%; border: 1px solid #aeb8be; border-radius: 8px; padding: 15px 12px 13px; font: inherit; font-size: 15.5px; outline: none; background: #fff; color: var(--wa-text);
+  }
+  .fl-field input:focus, .fl-field .dd.focus { border: 2px solid var(--wa-btn); padding: 14px 11px 12px; }
+  .fl-field label {
+    position: absolute; left: 10px; top: 15px; padding: 0 4px; background: #fff; color: var(--wa-sub); font-size: 15.5px;
+    pointer-events: none; transition: all .15s;
+  }
+  .fl-field input:focus + label, .fl-field input:not(:placeholder-shown) + label, .fl-field.filled label {
+    top: -9px; font-size: 12.5px; color: var(--wa-sub);
+  }
+  .fl-field input:focus + label { color: var(--wa-btn); }
+  .fl-field .help { font-size: 12.5px; color: var(--wa-sub); margin: 4px 4px 0; }
+  .fl-field .err { font-size: 12.5px; color: #d93025; margin: 4px 4px 0; display: none; }
+  .fl-field.bad .err { display: block; }
+  .fl-field.bad input { border-color: #d93025; }
+  .fl-field .dd { text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 52px; }
+  .fl-field .dd .v:empty::before { content: "\00a0"; }
+  .fl-field .dd svg { width: 20px; height: 20px; color: #54656f; }
+  .fl-radio { margin: 14px 0 4px; }
+  .fl-radio .opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; font-size: 15px; border-bottom: 1px solid #f3f4f5; }
+  .picker { position: absolute; inset: 0; background: #fff; z-index: 3; display: none; flex-direction: column; border-radius: 16px 16px 0 0; }
+  .picker.show { display: flex; }
+  .picker .search { margin: 10px 16px; border: 0; background: #f0f2f5; border-radius: 8px; padding: 10px 12px; font: inherit; outline: none; }
+  .picker .opts { overflow-y: auto; flex: 1; }
+  .picker .opt { display: flex; align-items: center; gap: 12px; padding: 13px 20px; cursor: pointer; font-size: 15.5px; }
+  .picker .opt:hover { background: #f5f6f6; }
+  .sheet.flow { position: relative; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(20px); background: #3b4a54; color: #fff;
+    padding: 9px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: all .2s; z-index: 60; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="toggle" role="tablist">
+    <button data-flow="A" class="on" role="tab">Flow 1</button>
+    <button data-flow="B" role="tab">Flow 2</button>
+  </div>
+</header>
+<button class="review-btn" id="review-btn">Review</button>
+
+<main class="stage">
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="island"></div>
+      <div class="statusbar">
+        <span id="clock">9:41</span>
+        <span class="icons">
+          <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg viewBox="0 0 16 12"><path d="M8 2.5a9 9 0 0 1 6.3 2.6l1.2-1.2A10.7 10.7 0 0 0 8 .8 10.7 10.7 0 0 0 .5 3.9l1.2 1.2A9 9 0 0 1 8 2.5zm0 3.4a5.6 5.6 0 0 1 3.9 1.6l1.2-1.2A7.3 7.3 0 0 0 8 4.2a7.3 7.3 0 0 0-5.1 2.1l1.2 1.2A5.6 5.6 0 0 1 8 5.9zm0 3.4a2.2 2.2 0 0 1 1.5.6L8 11.5 6.5 9.9A2.2 2.2 0 0 1 8 9.3z"/></svg>
+          <svg viewBox="0 0 27 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="1.8"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".4"/></svg>
+        </span>
+      </div>
+      <div class="wa-head">
+        <span class="back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        <div class="avatar">R</div>
+        <div class="who">
+          <div class="name">Rookbase
+            <svg viewBox="0 0 24 24"><path fill="#25d366" d="M12 1l2.6 2.1 3.3-.4 1.1 3.2 3 1.5-.6 3.3L23 13.5l-2 2.7.2 3.3-3.2 1-1.6 3-3.3-.6L12 25l-2.6-2.1-3.3.4-1.1-3.2-3-1.5.6-3.3L1 12.5l2-2.7L2.8 6.5l3.2-1 1.6-3 3.3.6z" transform="scale(.92) translate(1 0)"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.2l3 3 6-6.2"/></svg>
+          </div>
+          <div class="sub" id="sub">Business account</div>
+        </div>
+        <div class="acts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>
+        </div>
+      </div>
+
+      <div class="chats">
+        <div class="chat" id="chat-A"></div>
+        <div class="chat hidden" id="chat-B"></div>
+      </div>
+
+      <form class="inputbar" id="inputbar" autocomplete="off">
+        <span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        <div class="field">
+          <input id="msg" placeholder="Message" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".8" fill="currentColor"/><circle cx="15" cy="10" r=".8" fill="currentColor"/></svg>
+        </div>
+        <span class="ic hide-on-text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+        <span class="ic hide-on-text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
+        <button class="sendbtn" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.5-7.5a1 1 0 0 0 0-1.8L3.4 3.6a1 1 0 0 0-1.4 1.1L4 11l9 1-9 1-2 6.3a1 1 0 0 0 1.4 1.1z"/></svg></button>
+      </form>
+
+      <div class="overlay" id="overlay"></div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  </main>
+
+  <aside class="panel" id="panel">
+    <div class="card">
+      <h3 id="survey-title">Flow 1</h3>
+      <div id="survey"></div>
+      <textarea class="notes" id="notes" placeholder="Notes on this flow: what felt slow, confusing or nice?"></textarea>
+      <div style="margin-top:12px;font-size:13px;font-weight:600">Which one should we ship?</div>
+      <div class="prefer" id="prefer">
+        <button data-p="A">Flow 1</button>
+        <button data-p="B">Flow 2</button>
+      </div>
+      <button class="export" id="send-feedback">Send feedback</button>
+      <div class="fb-note">Your taps, typed messages and answers are recorded so we can compare the flows.</div>
+    </div>
+    <div class="card">
+      <h3>Tasks finished</h3>
+      <div class="stats">
+        <div class="stat"><b id="m-taps">0</b><span>taps + texts</span></div>
+        <div class="stat"><b id="m-bot">0</b><span>bot messages</span></div>
+        <div class="stat"><b id="m-screens">0</b><span>form screens</span></div>
+      </div>
+      <div id="m-tasks"></div>
+      <button class="export" id="reset" style="margin-top:12px;background:#fff;color:#c0392b;border:1px solid #e9edef">Reset this chat</button>
+    </div>
+  </aside>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════
+   Mock data (nothing leaves this page)
+   ════════════════════════════════════════════════════════════════════ */
+const USER = { first: 'Ada', account: 'RKB00456712' };
+const BAL = { NGN: 124470, BTC: 0.0042, USDT: 180.5, USDC: 250 };
+const DP = { NGN: 2, BTC: 8, USDT: 6, USDC: 6 };
+const RATE_NGN = { BTC: 152300000, USDT: 1580.5, USDC: 1579.25 };
+const NET_FEE = { BTC: 0.00002, USDT: 1, USDC: 1 };
+const PAYOUT_FEE = { BTC: 0.000004, USDT: 0.5, USDC: 0.5 };
+const BANKS = [
+  { id: '058', title: 'GTBank' }, { id: '50211', title: 'Kuda' }, { id: '044', title: 'Access Bank' },
+  { id: '057', title: 'Zenith Bank' }, { id: '011', title: 'First Bank' }, { id: '033', title: 'UBA' },
+  { id: '100004', title: 'OPay' }, { id: '50515', title: 'Moniepoint' },
+];
+const NETWORKS = { USDT: ['TRC20', 'ERC20', 'BEP20'], USDC: ['ERC20', 'BASE', 'SOLANA'], BTC: ['BITCOIN'] };
+const RECIPIENTS = { RKB00981234: 'Jane Doe', RKB00777001: 'Tunde Bakare', RKB00123456: 'Chioma Obi' };
+const TXS = [
+  { id: 'tx_8f2a91c4', dir: 'debit', amt: 20000, cur: 'NGN', type: 'transfer', status: 'completed', ref: 'RKB00981234', date: '28 Nov 2026, 14:12', fee: 0 },
+  { id: 'tx_7c1b02d9', dir: 'credit', amt: 50, cur: 'USDT', type: 'deposit', status: 'completed', ref: 'TRC20 · TQ9x…7hPa', date: '25 Nov 2026, 09:47', fee: 0 },
+  { id: 'tx_6e44a7b3', dir: 'debit', amt: 0.001, cur: 'BTC', type: 'swap', status: 'completed', ref: 'BTC → NGN', date: '19 Nov 2026, 18:03', fee: 0.000002 },
+  { id: 'tx_5a90f1e0', dir: 'debit', amt: 25, cur: 'USDC', type: 'bank_payout', status: 'processing', ref: 'GTBank · 0123456789', date: '12 Nov 2026, 11:30', fee: 0.5 },
+  { id: 'tx_4d07cc12', dir: 'credit', amt: 15000, cur: 'NGN', type: 'transfer', status: 'completed', ref: 'RKB00777001', date: '03 Nov 2026, 08:15', fee: 0 },
+];
+
+/* ════════════════════════════════════════════════════════════════════
+   Formatting helpers (mirrors services/whatsapp/src/conversation/copy.ts)
+   ════════════════════════════════════════════════════════════════════ */
+function fmt(n, asset) {
+  const d = DP[asset] ?? 2;
+  const neg = n < 0; const a = Math.abs(n);
+  const s = a.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  if (asset === 'NGN') return `${neg ? '-' : ''}₦${s}`;
+  return `${neg ? '-' : ''}${s} ${asset}`;
+}
+function plain(n, asset) { // flow balance line: NGN formatted, crypto trimmed
+  return asset === 'NGN' ? fmt(n, 'NGN') : String(+n.toFixed(DP[asset]));
+}
+function round(n, asset) { const f = 10 ** DP[asset]; return Math.round(n * f) / f; }
+function short(addr) { return addr.length > 12 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr; }
+function expiry(sec = 60) {
+  const t = new Date(Date.now() + sec * 1000);
+  return t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WAT';
+}
+function nowHM() { return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); }
+function txRef() { return 'tx_' + Math.random().toString(16).slice(2, 10); }
+function parseAmt(s) { const v = parseFloat(String(s).replace(/,/g, '')); return isFinite(v) && v > 0 ? v : null; }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** WhatsApp chat markdown: *bold* _italic_ ~strike~ `code` */
+function waMd(s) {
+  let h = esc(s);
+  h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  h = h.replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+  h = h.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:]|$)/g, '$1<i>$2</i>');
+  h = h.replace(/~([^~\n]+)~/g, '<s>$1</s>');
+  return h.replace(/\n/g, '<br>');
+}
+/** Flow markdown (TextCaption markdown:true): **bold** */
+function flowMd(s) { return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+
+/* ════════════════════════════════════════════════════════════════════
+   Icons
+   ════════════════════════════════════════════════════════════════════ */
+const I = {
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/></svg>',
+  flow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5" stroke-linecap="round"/></svg>',
+  reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8L5 13l5 5"/><path d="M5 13h9a5 5 0 0 1 5 5v1"/></svg>',
+  ticks: '<svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3 3 6-7.5"/><path d="M7.5 8.5l.5.5 6-7.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>',
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   Chat engine
+   ════════════════════════════════════════════════════════════════════ */
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const screenEl = document.getElementById('screen');
+const overlay = document.getElementById('overlay');
+const subEl = document.getElementById('sub');
+
+let current = 'A';
+let chats = null;
+
+/* ════════════════════════════════════════════════════════════════════
+   Tracking: every interaction is queued and posted to the survey API
+   in batches (and with sendBeacon when the tab is hidden or closed).
+   ════════════════════════════════════════════════════════════════════ */
+const API = (document.querySelector('meta[name="survey-api"]')?.content || '').replace(/\/$/, '');
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+  const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+}));
+const PARTICIPANT_ID = localStorage.getItem('rookbase-survey-pid') || uuid();
+localStorage.setItem('rookbase-survey-pid', PARTICIPANT_ID);
+const SESSION_ID = uuid();
+const CLIENT = () => ({
+  participant_id: PARTICIPANT_ID,
+  session_id: SESSION_ID,
+  user_agent: navigator.userAgent.slice(0, 500),
+  viewport: `${innerWidth}x${innerHeight}`,
+  referrer: document.referrer.slice(0, 500) || null,
+});
+let seq = 0;
+let outbox = [];
+let flushTimer = null;
+
+function track(type, flow, label, detail) {
+  outbox.push({ seq: seq++, type, flow: flow || null, label: label == null ? null : String(label).slice(0, 300), detail: detail || {}, ts: Date.now() });
+  if (outbox.length >= 25) flush();
+  else if (!flushTimer) flushTimer = setTimeout(flush, 4000);
+}
+async function flush(beacon = false) {
+  clearTimeout(flushTimer); flushTimer = null;
+  if (!outbox.length) return;
+  const batch = outbox.splice(0, 500);
+  const body = JSON.stringify({ ...CLIENT(), events: batch });
+  if (beacon && navigator.sendBeacon) {
+    // text/plain keeps sendBeacon a "simple" request (no CORS preflight); the API reads JSON from any content type.
+    if (navigator.sendBeacon(API + '/api/events', new Blob([body], { type: 'text/plain' }))) return;
+  }
+  try {
+    const r = await fetch(API + '/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
+    if (!r.ok && r.status >= 500) throw new Error(r.status);
+  } catch {
+    outbox = batch.concat(outbox); // retry later; seq keeps the server from double counting
+    flushTimer = setTimeout(flush, 10000);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });
+addEventListener('pagehide', () => flush(true));
+
+class Chat {
+  constructor(id) {
+    this.id = id;
+    this.el = document.getElementById('chat-' + id);
+    this.reset();
+  }
+  reset() {
+    this.el.innerHTML = '';
+    this.queue = Promise.resolve();
+    this.lastSide = null;
+    this.ctx = { screen: 'NONE' };
+    this.m = { taps: 0, bot: 0, screens: 0, tasks: [], taskStart: null };
+    this.addSys('Today');
+    this.addSys('Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them. This business works with other companies to manage this chat.', 'enc');
+    this.lastSide = null;
+    renderMetrics();
+  }
+  addSys(text, extra = '') {
+    const d = el('div', 'sys ' + extra); d.appendChild(el('span', '', esc(text))); this.el.appendChild(d); this.lastSide = null;
+  }
+  row(side) {
+    const r = el('div', 'row ' + side + (this.lastSide !== side ? ' first' : ''));
+    this.lastSide = side;
+    return r;
+  }
+  push(r) { this.el.appendChild(r); requestAnimationFrame(() => { this.el.scrollTop = this.el.scrollHeight; }); }
+  meta(out) { return `<span class="meta">${nowHM()}${out ? I.ticks : ''}</span>`; }
+
+  /* --- task metrics --- */
+  tap(label, detail) { this.m.taps++; renderMetrics(); track('tap', this.id, label, detail); }
+  typed(text, detail) { this.m.taps++; renderMetrics(); track('typed', this.id, text, detail); }
+  botLog(kind, text) { track('bot_message', this.id, kind, { text: String(text || '').slice(0, 200) }); }
+  startTask() { this.m.taskStart = { taps: this.m.taps, bot: this.m.bot, t: Date.now() }; }
+  finishTask(name) {
+    const s = this.m.taskStart || { taps: 0, bot: 0, t: Date.now() };
+    const run = { name, taps: this.m.taps - s.taps, bot: this.m.bot - s.bot, secs: Math.round((Date.now() - s.t) / 1000) };
+    this.m.tasks.push(run);
+    this.m.taskStart = null;
+    track('task_complete', this.id, name, { taps: run.taps, bot: run.bot, secs: run.secs });
+    renderMetrics();
+  }
+
+  /* --- bot side (queued with a typing indicator) --- */
+  bot(build, delay = 650) {
+    this.queue = this.queue.then(() => new Promise((res) => {
+      const typing = this.typing();
+      setTimeout(() => {
+        typing.remove(); if (current === this.id) subEl.textContent = 'Business account', subEl.classList.remove('typing');
+        this.pending = null; // a newer bot message replaces whatever could be answered by typing
+        build(); this.m.bot++; renderMetrics(); res();
+      }, delay);
+    }));
+    return this.queue;
+  }
+  typing() {
+    if (current === this.id) { subEl.textContent = 'typing…'; subEl.classList.add('typing'); }
+    const r = el('div', 'row in typing-row' + (this.lastSide !== 'in' ? ' first' : ''));
+    r.appendChild(el('div', 'bubble', '<div class="dots"><i></i><i></i><i></i></div>'));
+    this.push(r);
+    return r;
+  }
+
+  text(body) {
+    const r = this.row('in');
+    r.appendChild(el('div', 'bubble', waMd(body) + this.meta(false)));
+    this.push(r);
+    this.botLog('text', body);
+  }
+  buttons({ header, body, footer, buttons, onReply }) {
+    const r = this.row('in');
+    const b = el('div', 'bubble',
+      (header ? `<div class="hdr">${waMd(header)}</div>` : '') + waMd(body) +
+      (footer ? `<div class="ftr">${waMd(footer)}</div>` : '') + this.meta(false));
+    r.appendChild(b);
+    const wrap = el('div', 'reply-btns');
+    buttons.forEach((btn) => {
+      const x = el('button', '', I.reply + esc(btn.title));
+      x.onclick = () => { this.tap('reply_button', { title: btn.title, message: header || '' }); this.userReply(btn.title, null, header || body); onReply(btn.id); };
+      wrap.appendChild(x);
+    });
+    r.appendChild(wrap);
+    this.push(r);
+    this.botLog('buttons', header || body);
+    this.pending = { options: buttons, pick: (btn) => onReply(btn.id) };
+  }
+  list({ header, body, footer, button, sections, onPick }) {
+    const r = this.row('in');
+    const b = el('div', 'bubble interactive',
+      `<div class="body-wrap">${header ? `<div class="hdr">${waMd(header)}</div>` : ''}${waMd(body)}` +
+      (footer ? `<div class="ftr">${waMd(footer)}</div>` : '') + this.meta(false) + '</div>');
+    const btn = el('button', 'ia-btn', I.list + esc(button));
+    btn.onclick = () => { this.tap('open_list', { button, message: header || '' }); openList(this, { title: button, sections, onPick: (row) => { this.userReply(row.title, row.description, null, true); onPick(row.id, row); } }); };
+    b.appendChild(btn); r.appendChild(b); this.push(r);
+    this.botLog('list', header || body);
+    this.pending = { options: sections.flatMap((s) => s.rows), pick: (row) => onPick(row.id, row) };
+  }
+  flowMsg({ header, body, footer, cta, open }) {
+    const r = this.row('in');
+    const b = el('div', 'bubble interactive',
+      `<div class="body-wrap">${header ? `<div class="hdr">${waMd(header)}</div>` : ''}${waMd(body)}` +
+      (footer ? `<div class="ftr">${waMd(footer)}</div>` : '') + this.meta(false) + '</div>');
+    const btn = el('button', 'ia-btn', I.flow + esc(cta));
+    let done = false;
+    btn.onclick = () => {
+      if (done) { toast('This form was already submitted.'); return; }
+      this.tap('open_form', { cta });
+      open(() => { done = true; btn.classList.add('done'); btn.innerHTML = I.check + 'Submitted'; });
+    };
+    b.appendChild(btn); r.appendChild(b); this.push(r);
+    this.botLog('form_message', cta);
+  }
+
+  /* --- user side --- */
+  userText(t) {
+    const r = this.row('out');
+    r.appendChild(el('div', 'bubble', waMd(t) + this.meta(true)));
+    this.push(r);
+  }
+  userReply(title, desc, quote, isList) {
+    const r = this.row('out');
+    const q = quote ? `<div class="quote"><b>Rookbase</b><span>${esc(quote.replace(/[*_`]/g, ''))}</span></div>` : '';
+    r.appendChild(el('div', 'bubble listreply', q + esc(title) + (desc && isList ? `<small>${esc(desc)}</small>` : '') + this.meta(true)));
+    this.push(r);
+  }
+  userFlowReply(title, pairs) {
+    const r = this.row('out');
+    const b = el('div', 'bubble flowreply',
+      `<div class="fr-top"><div class="fr-ico">${I.flow}</div><div class="fr-t"><b>${esc(title)}</b><span>Response sent</span></div></div>` +
+      `<dl>${pairs.filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
+      `<button class="fr-view">View response</button>` + this.meta(true));
+    b.querySelector('.fr-view').onclick = (e) => { b.classList.toggle('open'); e.target.textContent = b.classList.contains('open') ? 'Hide response' : 'View response'; };
+    r.appendChild(b); this.push(r);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   List sheet (WhatsApp list message picker)
+   ════════════════════════════════════════════════════════════════════ */
+function openList(chat, { title, sections, onPick }) {
+  overlay.innerHTML = '';
+  const sheet = el('div', 'sheet');
+  sheet.innerHTML = `<div class="grab"></div><div class="sheet-head"><button class="x">${I.x}</button><div class="t">${esc(title)}</div></div>`;
+  const body = el('div', 'sheet-body');
+  let picked = null;
+  const foot = el('div', 'sheet-foot');
+  const send = el('button', 'wa-cta', 'Send'); send.disabled = true;
+  sections.forEach((s) => {
+    if (s.title) body.appendChild(el('div', 'list-sec', esc(s.title)));
+    s.rows.forEach((row) => {
+      const rr = el('div', 'list-row', `<div class="txt"><b>${esc(row.title)}</b>${row.description ? `<span>${esc(row.description)}</span>` : ''}</div><div class="radio"></div>`);
+      rr.onclick = () => {
+        body.querySelectorAll('.list-row').forEach((x) => x.classList.remove('on'));
+        rr.classList.add('on'); picked = row; send.disabled = false;
+      };
+      body.appendChild(rr);
+    });
+  });
+  foot.appendChild(send);
+  sheet.append(body, foot);
+  overlay.appendChild(sheet);
+  sheet.querySelector('.x').onclick = closeOverlay;
+  send.onclick = () => { chat.tap('list_pick', { list: title, title: picked.title }); closeOverlay(); onPick(picked); };
+  showOverlay();
+}
+function showOverlay() { requestAnimationFrame(() => overlay.classList.add('show')); }
+function closeOverlay() { overlay.classList.remove('show'); }
+overlay.addEventListener('click', (e) => { if (e.target === overlay) closeOverlay(); });
+
+function toast(t) {
+  const x = document.getElementById('toast'); x.textContent = t; x.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => x.classList.remove('show'), 1800);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   WhatsApp Flow renderer
+   A screen = { title, children: [...], footer?: { label, onSubmit(form, api) } }
+   Children: sub, body, caption, space, optin, chips, link, input, dropdown, radio
+   Any prop can be a function of the form state; `visible(form)` hides it.
+   ════════════════════════════════════════════════════════════════════ */
+function openFlow(chat, firstScreen, { onClose } = {}) {
+  const stack = [];
+  overlay.innerHTML = '';
+  const sheet = el('div', 'sheet flow');
+  overlay.appendChild(sheet);
+  const api = {
+    close() { closeOverlay(); onClose && onClose(); },
+    navigate(screen) { stack.push(screen); render(); },
+  };
+
+  function render() {
+    const screen = stack[stack.length - 1];
+    chat.m.screens++; renderMetrics();
+    track('form_screen', chat.id, screen.title);
+    const form = screen.form || (screen.form = {});
+    sheet.innerHTML = '';
+    const head = el('div', 'sheet-head',
+      `<button class="x">${stack.length > 1 ? I.back : I.x}</button><div class="t">${esc(screen.title)}</div><span class="more">${I.more}</span>`);
+    head.querySelector('.x').onclick = () => { track('form_back_or_close', chat.id, screen.title); if (stack.length > 1) { stack.pop(); render(); } else closeOverlay(); };
+    const body = el('div', 'sheet-body flow-body');
+    const picker = el('div', 'picker');
+    const updaters = [];
+    const val = (v) => (typeof v === 'function' ? v(form) : v);
+    const refresh = () => {
+      updaters.forEach((u) => u());
+      if (footBtn) footBtn.disabled = !valid();
+    };
+
+    screen.children.forEach((c) => {
+      let node;
+      switch (c.t) {
+        case 'sub': node = el('div', 'fl-sub'); updaters.push(() => (node.textContent = val(c.text))); break;
+        case 'head': node = el('div', 'fl-head'); updaters.push(() => (node.textContent = val(c.text))); break;
+        case 'body': node = el('div', 'fl-body'); updaters.push(() => (node.textContent = val(c.text))); break;
+        case 'caption': node = el('div', 'fl-cap'); updaters.push(() => (node.innerHTML = flowMd(val(c.text)))); break;
+        case 'space': node = el('div', 'fl-space'); break;
+        case 'optin': {
+          node = el('div', 'fl-optin', `<span class="cbox">${I.check}</span><span>${esc(c.label)}</span>`);
+          node.onclick = () => { form[c.name] = !form[c.name]; chat.tap('form_checkbox', { screen: screen.title, field: c.label, value: form[c.name] }); refresh(); };
+          updaters.push(() => node.classList.toggle('on', !!form[c.name]));
+          break;
+        }
+        case 'chips': {
+          node = el('div', '', `<div class="fl-label">${esc(c.label)}</div>`);
+          const wrap = el('div', 'chips'); node.appendChild(wrap);
+          c.options.forEach((o) => {
+            const ch = el('button', 'chip');
+            ch.onclick = () => {
+              chat.tap('form_chip', { screen: screen.title, field: c.label, value: o.title });
+              form[c.name] = form[c.name] === o.id && !c.required ? null : o.id;
+              if (c.onSelect) c.onSelect(o.id, form, api);
+              refresh();
+            };
+            updaters.push(() => {
+              const on = form[c.name] === o.id;
+              ch.classList.toggle('on', on);
+              ch.textContent = (on && c.tickTitle ? '✓ ' : '') + o.title;
+            });
+            wrap.appendChild(ch);
+          });
+          break;
+        }
+        case 'link': {
+          node = el('div', 'fl-link');
+          node.onclick = () => { chat.tap('form_link', { screen: screen.title, text: val(c.text) }); c.onClick(form, api); };
+          updaters.push(() => (node.textContent = val(c.text)));
+          break;
+        }
+        case 'input': {
+          node = el('div', 'fl-field');
+          const inp = el('input');
+          inp.type = c.type === 'password' ? 'password' : 'text';
+          if (c.type === 'number' || c.type === 'password') inp.inputMode = c.type === 'password' ? 'numeric' : 'decimal';
+          inp.placeholder = ' ';
+          if (c.max) inp.maxLength = c.max;
+          inp.value = form[c.name] || '';
+          const lab = el('label', '', esc(c.label));
+          node.append(inp, lab);
+          if (c.helper) node.appendChild(el('div', 'help', esc(c.helper)));
+          node.appendChild(el('div', 'err', c.min ? `Enter ${c.min}${c.max && c.max !== c.min ? '–' + c.max : ''} characters` : 'Required'));
+          inp.oninput = () => { form[c.name] = inp.value; node.classList.remove('bad'); if (footBtn) footBtn.disabled = !valid(); };
+          inp.onblur = () => { if (inp.value && !fieldOk(c)) node.classList.add('bad'); };
+          break;
+        }
+        case 'dropdown': {
+          node = el('div', 'fl-field');
+          const dd = el('button', 'dd', `<span class="v"></span>${I.chev}`);
+          const lab = el('label', '', esc(c.label));
+          node.append(dd, lab);
+          dd.onclick = () => openPicker(c);
+          updaters.push(() => {
+            const o = val(c.options).find((x) => x.id === form[c.name]);
+            dd.querySelector('.v').textContent = o ? o.title : '';
+            node.classList.toggle('filled', !!o);
+          });
+          break;
+        }
+        case 'radio': {
+          node = el('div', 'fl-radio', `<div class="fl-label" style="margin-top:0">${esc(c.label)}</div>`);
+          c.options.forEach((o) => {
+            const op = el('div', 'opt', `<span class="radio"></span>${esc(o.title)}`);
+            op.onclick = () => { chat.tap('form_radio', { screen: screen.title, field: c.label, value: o.title }); form[c.name] = o.id; refresh(); };
+            updaters.push(() => op.querySelector('.radio').classList.toggle('on', form[c.name] === o.id));
+            node.appendChild(op);
+          });
+          break;
+        }
+      }
+      if (c.visible) updaters.push(() => (node.style.display = c.visible(form) ? '' : 'none'));
+      body.appendChild(node);
+    });
+
+    function openPicker(c) {
+      picker.innerHTML = `<div class="sheet-head"><button class="x">${I.back}</button><div class="t">${esc(c.label)}</div></div><input class="search" placeholder="Search" /><div class="opts"></div>`;
+      const opts = picker.querySelector('.opts');
+      const draw = (q = '') => {
+        opts.innerHTML = '';
+        val(c.options).filter((o) => o.title.toLowerCase().includes(q.toLowerCase())).forEach((o) => {
+          const r = el('div', 'opt', `<span class="radio ${form[c.name] === o.id ? 'on' : ''}"></span>${esc(o.title)}`);
+          r.onclick = () => { chat.tap('form_dropdown', { screen: screen.title, field: c.label, value: o.title }); form[c.name] = o.id; picker.classList.remove('show'); refresh(); };
+          opts.appendChild(r);
+        });
+      };
+      draw();
+      picker.querySelector('.search').oninput = (e) => draw(e.target.value);
+      picker.querySelector('.x').onclick = () => picker.classList.remove('show');
+      picker.classList.add('show');
+    }
+
+    function safeFields(scr, f) {
+      // Field values for analysis; password (PIN) inputs are never sent.
+      const secret = new Set(scr.children.filter((c) => c.type === 'password').map((c) => c.name));
+      return Object.fromEntries(Object.entries(f).filter(([k]) => !secret.has(k)).map(([k, v]) => [k, String(v ?? '').slice(0, 120)]));
+    }
+    function fieldOk(c) {
+      const v = (form[c.name] ?? '').toString().trim();
+      if (!v) return false;
+      if (c.min && v.length < c.min) return false;
+      if (c.type === 'number' && parseAmt(v) == null) return false;
+      return true;
+    }
+    function valid() {
+      return screen.children.every((c) => {
+        const req = typeof c.required === 'function' ? c.required(form) : c.required;
+        if (!req || (c.visible && !c.visible(form))) return true;
+        if (c.t === 'input') return fieldOk(c);
+        return form[c.name] != null && form[c.name] !== '';
+      });
+    }
+
+    let footBtn = null;
+    sheet.append(el('div', 'grab'), head, body);
+    if (screen.footer) {
+      const foot = el('div', 'sheet-foot');
+      footBtn = el('button', 'wa-cta', esc(val(screen.footer.label)));
+      footBtn.onclick = () => { chat.tap('form_submit', { screen: screen.title, button: val(screen.footer.label), fields: safeFields(screen, form) }); screen.footer.onSubmit(form, api); };
+      foot.appendChild(footBtn);
+      foot.appendChild(el('div', 'managed', 'Managed by Rookbase. <a href="#" onclick="return false">Learn more</a>'));
+      sheet.appendChild(foot);
+    } else {
+      const foot = el('div', 'sheet-foot');
+      foot.appendChild(el('div', 'managed', 'Managed by Rookbase. <a href="#" onclick="return false">Learn more</a>'));
+      foot.style.paddingTop = '6px';
+      sheet.appendChild(foot);
+    }
+    sheet.appendChild(picker);
+    refresh();
+  }
+
+  stack.push(firstScreen);
+  render();
+  showOverlay();
+  return api;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   Shared business simulation
+   ════════════════════════════════════════════════════════════════════ */
+function resolveRookbase(acct) {
+  const a = acct.trim().toUpperCase();
+  if (a === USER.account) return { error: 'You can\'t send money to yourself.' };
+  if (RECIPIENTS[a]) return { name: RECIPIENTS[a], account: a };
+  if (/^RKB\d{8}$/.test(a)) return { name: 'Emeka Nwosu', account: a };
+  return { error: `No Rookbase user found for ${acct}.` };
+}
+function resolveBankName(bankId) { return (BANKS.find((b) => b.id === bankId) || {}).title || 'Bank'; }
+function quote(type, asset, amount, extra = {}) {
+  if (type === 'rookbase') return { fee: 0, total: amount };
+  if (type === 'wallet') { const fee = NET_FEE[asset]; return { fee, total: round(amount + fee, asset), expires: expiry() }; }
+  const fee = PAYOUT_FEE[asset];
+  return { fee, total: round(amount + fee, asset), rate: RATE_NGN[asset], payout: Math.round(amount * RATE_NGN[asset] * 100) / 100, expires: expiry() };
+}
+function debit(asset, total) { BAL[asset] = round(BAL[asset] - total, asset); }
+function successText(p) {
+  if (p.type === 'rookbase')
+    return `*Transfer Sent Instantly!*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nFee: Free (R2R)\nRef: \`${txRef()}\`\n\nFunds have arrived in your recipient's Rookbase wallet.`;
+  if (p.type === 'bank')
+    return `*Bank payout processing*\n\nTo: *${p.name}*\nCrypto amount: ${fmt(p.amount, p.asset)}\nProvider-quoted NGN payout: ${fmt(p.q.payout, 'NGN')}\nRef: \`${txRef()}\`\n\nThe payout is not confirmed as settled yet. Check Transaction History for its status.`;
+  return `*Transfer Sent — Processing*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nRef: \`${txRef()}\`\n\nYour transfer is being processed.`;
+}
+const TASK_NAMES = { rookbase: 'Send to Rookbase user', wallet: 'Send to crypto wallet', bank: 'Withdraw to bank' };
+
+/* Legacy handlers reused by both flows (history + account) ------------------ */
+function sendHistorySize(chat) {
+  chat.bot(() => chat.list({
+    header: 'Transaction History', body: 'How many transactions would you like to view?', button: 'Choose range',
+    sections: [{ title: 'Range', rows: [
+      { id: 'history_this_month', title: 'This month', description: 'Transactions from this month' },
+      { id: 'history_last_month', title: 'Last month', description: 'Transactions from last month' },
+      { id: 'history_last_3_months', title: 'Last 3 months', description: 'Recent transaction history' },
+    ] }],
+    onPick: () => sendHistoryList(chat),
+  }));
+}
+function sendHistoryList(chat) {
+  chat.bot(() => chat.list({
+    header: 'Recent Transactions', body: 'Here are your recent transactions. Tap one to view details.', button: 'View transactions',
+    sections: [{ title: 'Transactions', rows: TXS.map((t) => ({
+      id: t.id, title: `${t.dir === 'debit' ? '-' : '+'}${fmt(t.amt, t.cur)}`, description: `${t.type.replace('_', ' ')} - ${t.status} - ${t.date}`,
+    })) }],
+    onPick: (id) => {
+      const t = TXS.find((x) => x.id === id);
+      chat.bot(() => chat.buttons({
+        header: 'Transaction Detail',
+        body: `*Transaction Details*\n\n*Type:* ${t.type.replace(/_/g, ' ')}\n*Amount:* ${fmt(t.amt, t.cur)}\n*Fee:* ${fmt(t.fee, t.cur)}\n*Status:* ${t.status}\n*Ref:* ${t.ref}\n*Date:* ${t.date}`,
+        buttons: [{ id: 'receipt', title: 'Get Receipt' }, { id: 'back_to_menu', title: 'Main Menu' }],
+        onReply: (b) => {
+          if (b === 'receipt') {
+            chat.bot(() => chat.text(`*Rookbase Official Receipt*\n-----------------------------\n*Ref:* \`${t.id}\`\n*Type:* ${t.type.replace(/_/g, ' ').toUpperCase()}\n*Amount:* ${fmt(t.amt, t.cur)}\n*Fee:* ${fmt(t.fee, t.cur)}\n*Status:* ${t.status.toUpperCase()}\n*Counterparty:* ${t.ref}\n*Date:* ${t.date}\n-----------------------------\nThank you for transacting with Rookbase.`));
+            chat.queue.then(() => chat.finishTask('View a receipt'));
+          } else FLOWS[chat.id].home(chat);
+        },
+      }));
+    },
+  }));
+}
+function sendAccount(chat) {
+  chat.bot(() => chat.buttons({
+    header: 'Receive Funds',
+    body: `*Your Rookbase Account Number*\n\n\`${USER.account}\`\n\nUse this number to identify your Rookbase account. 100% Free Transfers.`,
+    footer: 'Choose how you want to receive funds.',
+    buttons: [{ id: 'receive', title: 'Receive' }, { id: 'back_to_menu', title: 'Main Menu' }],
+    onReply: (b) => {
+      if (b !== 'receive') return FLOWS[chat.id].home(chat);
+      chat.bot(() => chat.list({
+        header: 'Receive Funds', body: 'Choose an option.', button: 'Choose option',
+        sections: [{ title: 'Receive method', rows: [
+          { id: 'acct', title: 'My Account Number', description: 'Share your Rookbase account number' },
+          { id: 'ngn', title: 'NGN Bank Account', description: 'Get a bank account to receive naira' },
+          { id: 'addr', title: 'My Wallet Address', description: 'View provisioned addresses and networks' },
+          { id: 'create', title: 'Create Wallet Address', description: 'Choose one asset to create an address' },
+        ] }],
+        onPick: (id) => {
+          if (id === 'acct') { chat.bot(() => chat.text(`Your Rookbase account number:\n\n\`${USER.account}\`\n\nShare it with any Rookbase user to receive money instantly and free.`)); chat.queue.then(() => chat.finishTask('Get account number')); }
+          else if (id === 'ngn') chat.bot(() => chat.buttons({ header: 'Verify BVN', body: 'An NGN bank account needs a verified BVN (Tier 2). Verify now to get your dedicated account number.', buttons: [{ id: 'action_upgrade', title: 'Verify BVN' }], onReply: () => chat.bot(() => chat.text('_Simulation:_ the BVN upgrade WhatsApp Flow would open here.')) }));
+          else if (id === 'addr') { chat.bot(() => chat.text('*Your deposit addresses*\n\n*USDT* · TRC20\n`TQ9xK2mVb7eLr4WJ5aNfQ8cZy3Hd7hPa`\n\n*BTC* · Bitcoin\n`bc1q8n4c0yq7k3v9xw2m5h6tjz4r0d2e8lp9s7fa`\n\nOnly send the matching asset on the matching network.')); chat.queue.then(() => chat.finishTask('Get wallet address')); }
+          else chat.bot(() => chat.list({
+            header: 'Create Deposit Address', body: 'Which asset do you want to receive?', button: 'Choose asset',
+            sections: [{ title: 'Supported assets', rows: ['USDT', 'USDC', 'BTC'].map((a) => ({ id: a, title: a })) }],
+            onPick: (asset) => chat.bot(() => chat.list({
+              header: 'Choose Deposit Network', body: `Choose the network for your *${asset}* address.`, button: 'Choose network',
+              sections: [{ title: 'Supported networks', rows: NETWORKS[asset].map((n) => ({ id: n, title: n })) }],
+              onPick: (net) => { chat.bot(() => chat.text(`*${asset} deposit address* · ${net}\n\n\`0x7a3F9c21bE04d5A8e6C3F1b29D07c4E8a51F2d6B\`\n\nOnly send ${asset} on ${net} to this address.`)); chat.queue.then(() => chat.finishTask('Create deposit address')); },
+            })),
+          }));
+        },
+      }));
+    },
+  }));
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   FLOW 1 · REFINED  (services/whatsapp/flows/refined_flow/*.json)
+   SEND_ENTRY hub  →  SEND_DETAILS  →  (chat)  →  CONFIRM_AND_PAY
+   ════════════════════════════════════════════════════════════════════ */
+const REFINED = {
+  home(chat) {
+    chat.startTask();
+    chat.bot(() => chat.flowMsg({
+      body: 'Send money to a Rookbase user, a wallet, or a bank account.',
+      cta: 'Send money',
+      open: (markDone) => openFlow(chat, REFINED.entryScreen(chat, markDone)),
+    }));
+  },
+  onText(chat, t) {
+    if (/^(hi|hello|hey|menu|start|send|balance|cancel)\b/.test(t)) return REFINED.home(chat);
+    if (/^history/.test(t)) { chat.startTask(); return sendHistorySize(chat); }
+    chat.bot(() => chat.text('I didn\'t understand that. Type *menu* or *send* to open Rookbase.'));
+  },
+
+  entryScreen(chat, markDone) {
+    const LINK = { rookbase: 'Enter Rookbase details ›', wallet: 'Enter wallet details ›', bank: 'Enter bank details ›' };
+    return {
+      title: 'Rookbase',
+      children: [
+        { t: 'optin', name: 'show_balance', label: 'Show balances' },
+        { t: 'caption', visible: (f) => f.show_balance, text: () => `**NGN** ${plain(BAL.NGN, 'NGN')} · **BTC** ${plain(BAL.BTC, 'BTC')}` },
+        { t: 'caption', visible: (f) => f.show_balance, text: () => `**USDC** ${plain(BAL.USDC, 'USDC')} · **USDT** ${plain(BAL.USDT, 'USDT')}` },
+        { t: 'caption', visible: (f) => !f.show_balance, text: '**NGN** •••• · **BTC** •••• · **USDC** •••• · **USDT** ••••' },
+        { t: 'space' },
+        { t: 'chips', name: 'send_to', label: 'Send money to', tickTitle: true, options: [
+          { id: 'rookbase', title: 'Rookbase user' }, { id: 'wallet', title: 'Wallet' }, { id: 'bank', title: 'Bank' } ] },
+        { t: 'link', visible: (f) => !!f.send_to, text: (f) => LINK[f.send_to] || 'Enter details ›',
+          onClick: (f, api) => api.navigate(REFINED.detailsScreen(chat, f.send_to, markDone)) },
+        { t: 'chips', name: 'other_action', label: 'Or do something else', options: [
+          { id: 'history', title: 'Transaction history' }, { id: 'accounts', title: 'Account numbers' } ],
+          onSelect: (id, f, api) => {
+            setTimeout(() => {
+              api.close(); markDone();
+              chat.userFlowReply('Rookbase', [['Action', id === 'history' ? 'Transaction history' : 'Account numbers']]);
+              if (id === 'history') sendHistorySize(chat); else sendAccount(chat);
+            }, 250);
+          } },
+      ],
+    };
+  },
+
+  detailsScreen(chat, type, markDone) {
+    const rb = () => type === 'rookbase', w = () => type === 'wallet', b = () => type === 'bank';
+    const CUR = (list) => list.map((c) => ({ id: c, title: c }));
+    return {
+      title: 'Details',
+      children: [
+        { t: 'input', name: 'rb_account_number', label: 'Account number', helper: 'e.g. RKB00981234', required: rb, visible: rb },
+        { t: 'input', name: 'rb_amount', label: 'Amount', type: 'number', required: rb, visible: rb },
+        { t: 'chips', name: 'rb_currency', label: 'Currency', required: rb, visible: rb, options: CUR(['NGN', 'BTC', 'USDT', 'USDC']) },
+        { t: 'chips', name: 'w_currency', label: 'Currency', required: w, visible: w, options: CUR(['BTC', 'USDT', 'USDC']) },
+        { t: 'input', name: 'w_amount', label: 'Amount', type: 'number', required: w, visible: w },
+        { t: 'input', name: 'w_wallet_address', label: 'Wallet address', helper: 'Paste address', required: w, visible: w },
+        { t: 'dropdown', name: 'w_network', label: 'Network', required: w, visible: w, options: CUR(['TRC20', 'ERC20', 'BEP20']) },
+        { t: 'chips', name: 'b_currency', label: 'Withdraw from', required: b, visible: b, options: CUR(['BTC', 'USDT', 'USDC']) },
+        { t: 'input', name: 'b_amount', label: 'Crypto amount', type: 'number', required: b, visible: b },
+        { t: 'dropdown', name: 'b_bank_name', label: 'Bank name', required: b, visible: b, options: BANKS },
+        { t: 'input', name: 'b_bank_account_number', label: 'Account number', helper: '10 digits', min: 10, max: 10, required: b, visible: b },
+        { t: 'input', name: 'b_payment_reason', label: 'Payment reason', required: b, visible: b },
+      ],
+      footer: {
+        label: 'Confirm',
+        onSubmit: (f, api) => {
+          api.close(); markDone();
+          const pairs = type === 'rookbase'
+            ? [['Send to', 'Rookbase user'], ['Account number', f.rb_account_number], ['Currency', f.rb_currency], ['Amount', f.rb_amount]]
+            : type === 'wallet'
+              ? [['Send to', 'Wallet'], ['Currency', f.w_currency], ['Amount', f.w_amount], ['Wallet address', f.w_wallet_address], ['Network', f.w_network]]
+              : [['Send to', 'Bank'], ['Withdraw from', f.b_currency], ['Crypto amount', f.b_amount], ['Bank', resolveBankName(f.b_bank_name)], ['Account number', f.b_bank_account_number], ['Payment reason', f.b_payment_reason]];
+          chat.userFlowReply('Details', pairs);
+          REFINED.prepare(chat, type, f);
+        },
+      },
+    };
+  },
+
+  /** Mirrors src/send-flow/prepare.ts: validate, quote, then send CONFIRM_AND_PAY. */
+  prepare(chat, type, f) {
+    const RETRY = '\n\nType *send* to try again.';
+    const fail = (m) => chat.bot(() => chat.text(m + RETRY), 900);
+    let p;
+    if (type === 'rookbase') {
+      const amount = parseAmt(f.rb_amount); const asset = f.rb_currency;
+      const r = resolveRookbase(f.rb_account_number);
+      if (r.error) return fail(r.error);
+      p = { type, asset, amount, name: r.name, line2: r.account, line3: '' };
+    } else if (type === 'wallet') {
+      const asset = f.w_currency; const amount = parseAmt(f.w_amount); const addr = f.w_wallet_address.trim();
+      if (addr.length < 20) return fail('That address could not be confirmed as a crypto wallet. Check it and try again.');
+      p = { type, asset, amount, name: short(addr), line2: `${f.w_network} · ${asset}`, line3: '' };
+    } else {
+      const asset = f.b_currency; const amount = parseAmt(f.b_amount);
+      p = { type, asset, amount, name: 'JOHN ADEBAYO', line2: `${resolveBankName(f.b_bank_name)} · ${f.b_bank_account_number}`, line3: `Reason: ${f.b_payment_reason}` };
+    }
+    p.q = quote(type, p.asset, p.amount);
+    if (p.q.total > BAL[p.asset]) return fail(`Insufficient ${p.asset} balance. Available: ${fmt(BAL[p.asset], p.asset)}.`);
+    chat.bot(() => chat.flowMsg({
+      body: 'Review your transfer and enter your PIN to authorize it.',
+      cta: 'Review & pay',
+      open: (markDone) => openFlow(chat, REFINED.confirmScreen(chat, p, markDone)),
+    }), 1100);
+  },
+
+  confirmScreen(chat, p, markDone) {
+    const isBank = p.type === 'bank', isWallet = p.type === 'wallet';
+    const lines = [
+      `Asset: ${p.asset}`, `Amount: ${fmt(p.amount, p.asset)}`,
+      p.type === 'rookbase' ? 'Fee: Free (R2R)' : `Fee: ${fmt(p.q.fee, p.asset)}`,
+      `Total: ${fmt(p.q.total, p.asset)}`,
+      isBank && `Payout: ${fmt(p.q.payout, 'NGN')}`,
+      isBank && `Rate: 1 ${p.asset} = ${p.q.rate.toLocaleString('en-US')} NGN`,
+      isWallet && `Network fee: ${fmt(p.q.fee, p.asset)}`,
+      p.q.expires && `Quote expires: ${p.q.expires}`,
+    ].filter(Boolean);
+    return {
+      title: 'Confirm and pay',
+      children: [
+        { t: 'sub', text: 'Recipient' },
+        { t: 'body', text: p.name }, { t: 'body', text: p.line2 },
+        ...(p.line3 ? [{ t: 'body', text: p.line3 }] : []),
+        { t: 'sub', text: 'Review' },
+        ...lines.map((l) => ({ t: 'body', text: l })),
+        { t: 'sub', text: 'Transaction PIN' },
+        { t: 'input', name: 'pin', label: 'Enter PIN', type: 'password', min: 4, max: 4, required: true },
+      ],
+      footer: {
+        label: isBank ? 'Authorize payout' : isWallet ? 'Authorize withdrawal' : 'Authorize transfer',
+        onSubmit: (f, api) => {
+          api.close(); markDone();
+          debit(p.asset, p.q.total);
+          chat.bot(() => chat.text(successText(p)), 1300);
+          chat.queue.then(() => chat.finishTask(TASK_NAMES[p.type]));
+        },
+      },
+    };
+  },
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   FLOW 2 · FRAGMENTED  (services/whatsapp/src/conversation/handlers/*)
+   Menu list → one decision per message → confirm buttons → PIN flow
+   ════════════════════════════════════════════════════════════════════ */
+const FRAG = {
+  home(chat) {
+    chat.startTask();
+    chat.ctx = { screen: 'MAIN_MENU' };
+    chat.bot(() => chat.list({
+      header: 'Rookbase',
+      body: `Hi *${USER.first}*! What would you like to do today?\n\nTap *Choose option* to get started.`,
+      button: 'Choose option',
+      sections: [{ title: 'Finance', rows: [
+        { id: 'check_balance', title: 'Check Balance', description: 'View your wallet balances' },
+        { id: 'send', title: 'Send', description: 'Send money to a user or other wallet' },
+        { id: 'convert', title: 'Convert / Swap', description: 'Swap between your currency balances' },
+        { id: 'transaction_history', title: 'Transaction History', description: 'View your recent activity' },
+        { id: 'my_account', title: 'My Account', description: 'View your account and receive funds' },
+        { id: 'support', title: 'Contact Support', description: 'Email Rookbase support' },
+      ] }],
+      onPick: (id) => FRAG.route(chat, id),
+    }));
+  },
+  route(chat, id) {
+    if (id === 'check_balance') return FRAG.balance(chat);
+    if (id === 'send') return FRAG.sendType(chat);
+    if (id === 'convert') return FRAG.convertSource(chat);
+    if (id === 'transaction_history') return sendHistorySize(chat);
+    if (id === 'my_account') return sendAccount(chat);
+    if (id === 'support') { chat.bot(() => chat.text('Contact Rookbase support at support@tryrookbase.io.')); chat.queue.then(() => chat.finishTask('Contact support')); }
+  },
+  onText(chat, t) {
+    if (chat.ctx.screen === 'CONVERT_AMOUNT' && !/^(menu|cancel)$/.test(t)) return FRAG.convertAmount(chat, t);
+    if (/^(hi|hello|hey|menu|start|cancel)\b/.test(t)) return FRAG.home(chat);
+    if (/^send/.test(t)) { chat.startTask(); return FRAG.sendType(chat); }
+    if (/^balance/.test(t)) { chat.startTask(); return FRAG.balance(chat); }
+    if (/^history/.test(t)) { chat.startTask(); return sendHistorySize(chat); }
+    if (/^convert|^swap/.test(t)) { chat.startTask(); return FRAG.convertSource(chat); }
+    chat.bot(() => chat.text(`I didn't understand that. You're on the *${chat.ctx.screen || 'MAIN_MENU'}* screen — please use the buttons or type *menu* to start over.`));
+  },
+  backToMenuButtons(chat) {
+    chat.bot(() => chat.buttons({ body: 'Anything else?', buttons: [{ id: 'back_to_menu', title: 'Main Menu' }], onReply: () => FRAG.home(chat) }), 500);
+  },
+
+  balance(chat) {
+    chat.bot(() => chat.buttons({
+      header: 'Your Balances',
+      body: ['NGN', 'BTC', 'USDT', 'USDC'].map((a) => `*${a}*: ${fmt(BAL[a], a)}`).join('\n'),
+      footer: 'Tap the button below to go back to the menu.',
+      buttons: [{ id: 'back_to_menu', title: '⬅️ Main Menu' }],
+      onReply: () => FRAG.home(chat),
+    }));
+    chat.queue.then(() => chat.finishTask('Check balance'));
+  },
+
+  /* --- Send --- */
+  sendType(chat) {
+    chat.ctx = { screen: 'SEND_TYPE' };
+    chat.bot(() => chat.list({
+      header: 'Send', body: 'How would you like to send money?', button: 'Choose send type',
+      sections: [{ title: 'Send to', rows: [
+        { id: 'rookbase', title: 'To Rookbase user', description: 'Send instantly using an account number' },
+        { id: 'wallet', title: 'To other wallet', description: 'Withdraw BTC, USDT, or USDC to a blockchain address' },
+        { id: 'bank', title: 'Withdraw to bank', description: 'Convert BTC, USDT, or USDC to NGN and pay a Nigerian bank account' },
+      ] }],
+      onPick: (id) => FRAG['send_' + id](chat),
+    }));
+  },
+  send_rookbase(chat) {
+    chat.ctx = { screen: 'SEND_DETAILS' };
+    chat.bot(() => chat.flowMsg({
+      header: 'Send to Rookbase user', body: 'Enter the recipient account number, currency, and amount.', cta: 'Enter details',
+      open: (markDone) => openFlow(chat, {
+        title: 'Send money',
+        children: [
+          { t: 'input', name: 'acct', label: 'Recipient account number', helper: 'e.g. RKB00981234', required: true },
+          { t: 'radio', name: 'cur', label: 'Currency', required: true, options: ['NGN', 'BTC', 'USDT', 'USDC'].map((c) => ({ id: c, title: c })) },
+          { t: 'input', name: 'amt', label: 'Amount', type: 'number', required: true },
+        ],
+        footer: { label: 'Continue', onSubmit: (f, api) => {
+          api.close(); markDone();
+          chat.userFlowReply('Send money', [['Account number', f.acct], ['Currency', f.cur], ['Amount', f.amt]]);
+          const r = resolveRookbase(f.acct);
+          if (r.error) return chat.bot(() => chat.text(`❌ *Recipient resolution failed.*\n\n${r.error}\n\nPlease check the details and try again, or type *cancel* to go back.`));
+          chat.bot(() => chat.text(`Recipient resolved: *${r.name}*`), 900);
+          FRAG.confirm(chat, { type: 'rookbase', asset: f.cur, amount: parseAmt(f.amt), name: r.name });
+        } },
+      }),
+    }));
+  },
+  send_wallet(chat) {
+    chat.ctx = { screen: 'SEND_DETAILS' };
+    chat.bot(() => chat.flowMsg({
+      header: 'Send to other wallet', body: 'Select the currency and enter the amount to send.', cta: 'Enter amount',
+      open: (markDone) => openFlow(chat, {
+        title: 'Amount',
+        children: [
+          { t: 'radio', name: 'cur', label: 'Currency', required: true, options: ['BTC', 'USDT', 'USDC'].map((c) => ({ id: c, title: c })) },
+          { t: 'input', name: 'amt', label: 'Amount', type: 'number', required: true },
+        ],
+        footer: { label: 'Continue', onSubmit: (f, api) => {
+          api.close(); markDone();
+          chat.userFlowReply('Amount', [['Currency', f.cur], ['Amount', f.amt]]);
+          FRAG.walletAddress(chat, f.cur, parseAmt(f.amt));
+        } },
+      }),
+    }));
+  },
+  walletAddress(chat, asset, amount) {
+    chat.ctx = { screen: 'SEND_EXTERNAL_DETAILS' };
+    chat.bot(() => chat.flowMsg({
+      header: 'Wallet address', body: 'Enter the crypto wallet address. The next step will list provider-supported networks for this asset.', cta: 'Enter address',
+      open: (markDone) => openFlow(chat, {
+        title: 'Wallet address',
+        children: [{ t: 'input', name: 'addr', label: 'Wallet address', helper: 'Paste address', required: true }],
+        footer: { label: 'Continue', onSubmit: (f, api) => {
+          api.close(); markDone();
+          chat.userFlowReply('Wallet address', [['Address', f.addr]]);
+          const addr = f.addr.trim();
+          if (addr.length < 20) return chat.bot(() => chat.text('❌ *Recipient resolution failed.*\n\nThat address could not be confirmed as a crypto wallet.\n\nPlease check the details and try again, or type *cancel* to go back.'));
+          const nets = NETWORKS[asset];
+          if (nets.length === 1) return FRAG.confirm(chat, { type: 'wallet', asset, amount, name: short(addr), chain: nets[0], address: addr });
+          chat.ctx = { screen: 'SEND_CHAIN_SELECT' };
+          chat.bot(() => chat.list({
+            header: 'Select Network', body: `This address (*${short(addr)}*) is valid on multiple networks.\n\nPlease select which network to send on:`, button: 'Choose network',
+            sections: [{ title: 'Networks', rows: nets.map((n) => ({ id: n, title: n })) }],
+            onPick: (net) => FRAG.confirm(chat, { type: 'wallet', asset, amount, name: short(addr), chain: net, address: addr }),
+          }));
+        } },
+      }),
+    }));
+  },
+  send_bank(chat) {
+    chat.ctx = { screen: 'SEND_EXTERNAL_DETAILS' };
+    chat.bot(() => chat.flowMsg({
+      header: 'Withdraw to bank', body: 'Enter the crypto amount and Nigerian bank account details for this payout.', cta: 'Enter details',
+      open: (markDone) => openFlow(chat, {
+        title: 'Bank payout',
+        children: [
+          { t: 'radio', name: 'cur', label: 'Withdraw from', required: true, options: ['BTC', 'USDT', 'USDC'].map((c) => ({ id: c, title: c })) },
+          { t: 'input', name: 'amt', label: 'Crypto amount', type: 'number', required: true },
+          { t: 'dropdown', name: 'bank', label: 'Bank', required: true, options: BANKS },
+          { t: 'input', name: 'acct', label: 'Account number', helper: '10 digits', min: 10, max: 10, required: true },
+        ],
+        footer: { label: 'Continue', onSubmit: (f, api) => {
+          api.close(); markDone();
+          const bank = resolveBankName(f.bank);
+          chat.userFlowReply('Bank payout', [['Withdraw from', f.cur], ['Amount', f.amt], ['Bank', bank], ['Account number', f.acct]]);
+          chat.ctx = { screen: 'SEND_BANK_NAME_CONFIRM' };
+          chat.bot(() => chat.buttons({
+            header: 'Confirm recipient',
+            body: `We resolved this account to:\n\n*Name:* JOHN ADEBAYO\n*Bank:* ${bank}\n*Account:* \`${f.acct}\`\n\nIs this the correct recipient?`,
+            buttons: [{ id: 'yes', title: 'Yes, continue' }, { id: 'no', title: 'No, re-enter' }],
+            onReply: (b) => {
+              if (b === 'no') return FRAG.send_bank(chat);
+              chat.ctx = { screen: 'SEND_PAYOUT_REASON', bank: { cur: f.cur, amt: parseAmt(f.amt), bank, acct: f.acct } };
+              chat.bot(() => chat.text('What is this payment for? _(e.g. rent, school fees)_\n\n_Type *cancel* to return to the menu._'));
+            },
+          }), 1000);
+        } },
+      }),
+    }));
+  },
+  confirm(chat, p) {
+    p.q = quote(p.type, p.asset, p.amount);
+    if (p.q.total > BAL[p.asset]) {
+      return chat.bot(() => chat.text(`❌ *Insufficient balance.*\n\nYour available *${p.asset}* balance is ${fmt(BAL[p.asset], p.asset)}.\n\nType *send* to try again or *menu* to go back.`));
+    }
+    chat.ctx = { screen: 'SEND_CONFIRM' };
+    const typeLabel = p.type === 'rookbase' ? 'Rookbase User (Internal)' : p.type === 'bank' ? 'Bank Payout (crypto to NGN)' : 'External Crypto';
+    const feeLabel = p.type === 'rookbase' ? 'Fee' : p.type === 'bank' ? 'Quoted total fee' : 'Estimated total fee';
+    const totalLabel = p.type === 'rookbase' ? 'Total' : p.type === 'bank' ? 'Quoted total debit' : 'Estimated total debit';
+    const feeText = p.type === 'rookbase' ? '0 (Free R2R)' : fmt(p.q.fee, p.asset) + (p.type === 'bank' ? '' : ' (estimate)');
+    const extra =
+      (p.type === 'bank' ? `\n*Bank:* ${p.bank}\n*Account:* ${p.acct}\n*Reason:* ${p.reason}` : '') +
+      (p.chain ? `\n*Network:* ${p.chain}` : '') + (p.address ? `\n*Address:* \`${short(p.address)}\`` : '');
+    const payout = p.type === 'bank' ? `\n*Provider-quoted payout:* ${fmt(p.q.payout, 'NGN')}\n*Provider rate:* 1 ${p.asset} = ${p.q.rate.toLocaleString('en-US')} NGN` : '';
+    chat.bot(() => chat.buttons({
+      header: 'Confirm Transfer',
+      body: `Please review your transfer:\n\n*Type:* ${typeLabel}\n*To:* ${p.name}${extra}\n*Asset:* ${p.asset}\n*Amount:* ${fmt(p.amount, p.asset)}${payout}\n*${feeLabel}:* ${feeText}\n-----------------------------\n*${totalLabel}:* ${fmt(p.q.total, p.asset)}${p.q.expires ? `\n*Quote expires:* ${p.q.expires}` : ''}`,
+      footer: 'Requires secure 4-digit PIN confirmation.',
+      buttons: [{ id: 'pin', title: 'Enter PIN' }, { id: 'cancel', title: 'Cancel' }],
+      onReply: (b) => (b === 'pin' ? FRAG.pin(chat, p) : (chat.bot(() => chat.text('Transfer cancelled. Nothing was sent.')), FRAG.home(chat))),
+    }), 1000);
+  },
+  pin(chat, p) {
+    chat.ctx = { screen: 'SEND_PIN' };
+    chat.bot(() => chat.flowMsg({
+      body: '*Security Verification*\n\nPlease enter your 4-digit transaction PIN.\n\n_PIN is securely transmitted and redacted in chat._',
+      cta: 'Enter PIN',
+      open: (markDone) => openFlow(chat, {
+        title: 'Transaction PIN',
+        children: [
+          { t: 'body', text: 'Enter your 4-digit transaction PIN to authorize this transfer.' },
+          { t: 'input', name: 'pin', label: 'PIN', type: 'password', min: 4, max: 4, required: true },
+        ],
+        footer: { label: 'Confirm', onSubmit: (f, api) => {
+          api.close(); markDone();
+          chat.userFlowReply('Transaction PIN', [['PIN', '••••']]);
+          chat.bot(() => chat.text('Processing your transfer...'), 600);
+          debit(p.asset, p.q.total);
+          chat.bot(() => chat.text(successText(p)), 1400);
+          chat.queue.then(() => chat.finishTask(TASK_NAMES[p.type]));
+          FRAG.backToMenuButtons(chat);
+          chat.ctx = { screen: 'MAIN_MENU' };
+        } },
+      }),
+    }));
+  },
+
+  /* --- Convert --- */
+  convertSource(chat) {
+    chat.ctx = { screen: 'CONVERT_SOURCE_ASSET' };
+    chat.bot(() => chat.list({
+      header: 'Convert Balances', body: 'Which balance would you like to convert from?', button: 'Choose asset',
+      sections: [{ title: 'From', rows: ['NGN', 'BTC', 'USDT', 'USDC'].map((a) => ({ id: a, title: a, description: `Available: ${fmt(BAL[a], a)}` })) }],
+      onPick: (from) => {
+        chat.ctx = { screen: 'CONVERT_DEST_ASSET' };
+        chat.bot(() => chat.list({
+          header: 'Convert Balances', body: `Converting from *${from}*.\n\nWhich currency would you like to receive?`, button: 'Choose asset',
+          sections: [{ title: 'To', rows: ['NGN', 'BTC', 'USDT', 'USDC'].filter((a) => a !== from).map((a) => ({ id: a, title: a })) }],
+          onPick: (to) => {
+            chat.ctx = { screen: 'CONVERT_AMOUNT', from, to };
+            chat.bot(() => chat.text(`*Convert ${from}*\n\nEnter the amount to convert.\nAvailable: ${fmt(BAL[from], from)}\n\n_Type *cancel* to return to the menu._`));
+          },
+        }));
+      },
+    }));
+  },
+  convertAmount(chat, t) {
+    const { from, to } = chat.ctx;
+    const amt = parseAmt(t);
+    if (!amt) return chat.bot(() => chat.text(`❌ *Invalid amount.*\n\nPlease enter a positive number (e.g. 5000${from === 'BTC' ? ' or 0.001' : ''}).\n\nTry again or type *cancel* to go back.`));
+    if (amt > BAL[from]) return chat.bot(() => chat.text(`❌ *Insufficient balance.*\n\nYour available *${from}* balance is ${fmt(BAL[from], from)}.\n\nEnter a smaller amount or type *cancel* to go back.`));
+    const ngn = (a) => (a === 'NGN' ? 1 : RATE_NGN[a]);
+    const rate = ngn(from) / ngn(to);
+    const fee = round(amt * 0.005, from);
+    const recv = round((amt - fee) * rate, to);
+    chat.ctx = { screen: 'CONVERT_CONFIRM' };
+    chat.bot(() => chat.buttons({
+      header: 'Confirm Swap',
+      body: `Please review your swap:\n\n*Pay:* ${fmt(amt, from)}\n*Receive:* ${fmt(recv, to)}\n*Rate:* 1 ${from} = ${+rate.toPrecision(6)} ${to}\n*Fee:* ${fmt(fee, from)}\n-----------------------------\n*Provider quote expires:* ${expiry(30)}. Confirm before it expires.`,
+      buttons: [{ id: 'ok', title: 'Confirm Swap' }, { id: 'cancel', title: 'Cancel' }],
+      onReply: (b) => {
+        if (b !== 'ok') return FRAG.home(chat);
+        chat.bot(() => chat.text('Executing swap on the ledger...'), 500);
+        BAL[from] = round(BAL[from] - amt, from); BAL[to] = round(BAL[to] + recv, to);
+        chat.bot(() => chat.text(`*Swap Completed Successfully!*\n\n*Paid:* ${fmt(amt, from)}\n*Received:* ${fmt(recv, to)}\nRef: \`${txRef()}\`\n\nYour wallet balances have been updated.`), 1300);
+        chat.queue.then(() => chat.finishTask('Convert / swap'));
+        FRAG.backToMenuButtons(chat);
+        chat.ctx = { screen: 'MAIN_MENU' };
+      },
+    }), 900);
+  },
+};
+// payout reason is a free-text step in the fragmented bank flow
+const _fragOnText = FRAG.onText;
+FRAG.onText = (chat, t, raw) => {
+  if (chat.ctx.screen === 'SEND_PAYOUT_REASON' && !/^(menu|cancel)$/.test(t)) {
+    const b = chat.ctx.bank;
+    return FRAG.confirm(chat, { type: 'bank', asset: b.cur, amount: b.amt, name: 'JOHN ADEBAYO', bank: b.bank, acct: b.acct, reason: raw });
+  }
+  return _fragOnText(chat, t);
+};
+
+const FLOWS = { A: REFINED, B: FRAG };
+
+/* ════════════════════════════════════════════════════════════════════
+   Side panel: about, quick actions, metrics, survey
+   ════════════════════════════════════════════════════════════════════ */
+function renderPanel() {
+  document.getElementById('survey-title').textContent = current === 'A' ? 'Flow 1' : 'Flow 2';
+  renderSurvey();
+  renderMetrics();
+}
+document.getElementById('reset').onclick = () => { track('reset_chat', current); chats[current].reset(); };
+document.getElementById('review-btn').onclick = (e) => {
+  const open = document.getElementById('panel').classList.toggle('open');
+  e.currentTarget.classList.toggle('on', open);
+  e.currentTarget.textContent = open ? 'Close' : 'Review';
+  track(open ? 'review_open' : 'review_close', current);
+};
+function renderMetrics() {
+  if (!chats || !chats[current]) return;
+  const m = chats[current].m;
+  document.getElementById('m-taps').textContent = m.taps;
+  document.getElementById('m-bot').textContent = m.bot;
+  document.getElementById('m-screens').textContent = m.screens;
+  const t = document.getElementById('m-tasks');
+  t.innerHTML = m.tasks.length
+    ? `<table class="tasks"><tr><th>Completed task</th><th style="text-align:right">Taps</th><th style="text-align:right">Msgs</th><th style="text-align:right">Time</th></tr>${m.tasks.map((x) => `<tr><td>${esc(x.name)}</td><td class="n">${x.taps}</td><td class="n">${x.bot}</td><td class="n">${x.secs}s</td></tr>`).join('')}</table>`
+    : '<div class="empty">Finish a task (send, check balance, history…) to log how many taps it took.</div>';
+}
+
+const SURVEY_KEY = 'rookbase-flow-survey';
+const survey = JSON.parse(localStorage.getItem(SURVEY_KEY) || '{"A":{},"B":{},"prefer":null}');
+const saveSurvey = () => localStorage.setItem(SURVEY_KEY, JSON.stringify(survey));
+const QUESTIONS = [['ease', 'Easy to use'], ['speed', 'Fast to finish'], ['clarity', 'Clear what to do next'], ['trust', 'Feels safe with money']];
+function renderSurvey() {
+  const s = survey[current];
+  const box = document.getElementById('survey'); box.innerHTML = '';
+  QUESTIONS.forEach(([k, label]) => {
+    const row = el('div', 'rate', `<span>${label}</span>`);
+    const stars = el('div', 'stars');
+    for (let i = 1; i <= 5; i++) {
+      const b = el('button', i <= (s[k] || 0) ? 'on' : '', '★');
+      b.title = i + ' / 5';
+      b.onclick = () => { s[k] = i; saveSurvey(); renderSurvey(); track('rating', current, k, { value: i }); };
+      stars.appendChild(b);
+    }
+    row.appendChild(stars); box.appendChild(row);
+  });
+  const notes = document.getElementById('notes');
+  notes.value = s.notes || '';
+  notes.oninput = () => { s.notes = notes.value; saveSurvey(); };
+  notes.onchange = () => track('notes_edit', current, null, { length: notes.value.length });
+  document.querySelectorAll('#prefer button').forEach((b) => b.classList.toggle('on', survey.prefer === b.dataset.p));
+}
+document.querySelectorAll('#prefer button').forEach((b) => (b.onclick = () => { survey.prefer = b.dataset.p; saveSurvey(); renderSurvey(); track('prefer', b.dataset.p, b.dataset.p); }));
+document.getElementById('send-feedback').onclick = async (e) => {
+  const btn = e.currentTarget;
+  const answers = (f) => {
+    const a = survey[f], m = chats[f].m;
+    return { ease: a.ease ?? null, speed: a.speed ?? null, clarity: a.clarity ?? null, trust: a.trust ?? null,
+             notes: (a.notes || '').slice(0, 5000) || null, taps: m.taps, bot_messages: m.bot, form_screens: m.screens };
+  };
+  const rated = (f) => QUESTIONS.some(([k]) => survey[f][k]) || (survey[f].notes || '').trim();
+  if (!rated('A') && !rated('B') && !survey.prefer) { toast('Rate a flow or pick one to ship first.'); return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  track('feedback_sent', current, survey.prefer, {});
+  await flush();
+  try {
+    const r = await fetch(API + '/api/feedback', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...CLIENT(), preferred_flow: survey.prefer || null, flows: { A: answers('A'), B: answers('B') } }),
+    });
+    if (!r.ok) throw new Error(r.status);
+    btn.textContent = 'Thanks! Feedback sent';
+    setTimeout(() => { btn.disabled = false; btn.textContent = 'Send feedback'; }, 3000);
+  } catch {
+    btn.disabled = false; btn.textContent = 'Send feedback';
+    toast('Could not send. Check your connection and try again.');
+  }
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   Wiring
+   ════════════════════════════════════════════════════════════════════ */
+chats = { A: new Chat('A'), B: new Chat('B') };
+
+function userSend(raw) {
+  const text = raw.trim(); if (!text) return;
+  const chat = chats[current];
+  closeOverlay();
+  chat.userText(text);
+  const hit = matchOption(chat.pending, text);
+  chat.typed(text.slice(0, 300), { matched_option: hit ? hit.title : null });
+  if (hit) { const p = chat.pending; chat.pending = null; return p.pick(hit); }
+  FLOWS[current].onText(chat, text.toLowerCase(), text);
+}
+
+/** Typed answer to the latest list / buttons message: its number, its name, or a unique part of its name. */
+function matchOption(pending, text) {
+  if (!pending) return null;
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = norm(text);
+  const opts = pending.options;
+  if (/^\d+$/.test(t) && +t >= 1 && +t <= opts.length) return opts[+t - 1];
+  const exact = opts.find((o) => norm(o.title) === t || o.id.toLowerCase() === t);
+  if (exact) return exact;
+  if (t.length < 3) return null;
+  const partial = opts.filter((o) => norm(o.title).includes(t) || t.includes(norm(o.title)));
+  return partial.length === 1 ? partial[0] : null;
+}
+
+const bar = document.getElementById('inputbar');
+const input = document.getElementById('msg');
+input.addEventListener('input', () => bar.classList.toggle('has-text', !!input.value.trim()));
+bar.addEventListener('submit', (e) => { e.preventDefault(); userSend(input.value); input.value = ''; bar.classList.remove('has-text'); });
+
+document.querySelectorAll('.toggle button').forEach((b) => (b.onclick = () => {
+  if (current !== b.dataset.flow) track('switch_flow', b.dataset.flow, b.dataset.flow);
+  current = b.dataset.flow;
+  document.querySelectorAll('.toggle button').forEach((x) => x.classList.toggle('on', x === b));
+  Object.values(chats).forEach((c) => c.el.classList.toggle('hidden', c.id !== current));
+  closeOverlay();
+  subEl.textContent = 'Business account'; subEl.classList.remove('typing');
+  renderPanel();
+}));
+
+function tick() { document.getElementById('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, ''); }
+tick(); setInterval(tick, 30000);
+renderPanel();
+track('session_start', current, null, { returning: !!survey.prefer || Object.keys(survey.A).length + Object.keys(survey.B).length > 0 });
+</script>
+</body>
+</html>
