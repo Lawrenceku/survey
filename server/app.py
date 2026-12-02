@@ -97,6 +97,13 @@ class EventBatch(ClientInfo):
     events: list[Event] = Field(max_length=500)
 
 
+class TaskRun(BaseModel):
+    name: str = Field(max_length=120)
+    taps: int = Field(ge=0)
+    bot: int = Field(ge=0)
+    secs: int = Field(ge=0)
+
+
 class FlowAnswers(BaseModel):
     ease: Optional[int] = Field(default=None, ge=1, le=5)
     speed: Optional[int] = Field(default=None, ge=1, le=5)
@@ -106,6 +113,7 @@ class FlowAnswers(BaseModel):
     taps: Optional[int] = Field(default=None, ge=0)
     bot_messages: Optional[int] = Field(default=None, ge=0)
     form_screens: Optional[int] = Field(default=None, ge=0)
+    tasks: list[TaskRun] = Field(default_factory=list, max_length=200)
 
     def has_answer(self) -> bool:
         return any(v is not None for v in (self.ease, self.speed, self.clarity, self.trust)) or bool(
@@ -220,13 +228,14 @@ async def feedback(request: Request):
         cur.executemany(
             """
             INSERT INTO feedback (participant_id, session_id, flow, ease, speed, clarity, trust, notes,
-                                  preferred_flow, taps, bot_messages, form_screens)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                  preferred_flow, taps, bot_messages, form_screens, tasks)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             [
                 (
                     fb.participant_id, fb.session_id, flow, a.ease, a.speed, a.clarity, a.trust,
                     (a.notes or "").strip() or None, fb.preferred_flow, a.taps, a.bot_messages, a.form_screens,
+                    Jsonb([t.model_dump() for t in a.tasks]),
                 )
                 for flow, a in rows
             ],

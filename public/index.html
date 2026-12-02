@@ -397,16 +397,6 @@
       <button class="export" id="send-feedback">Send feedback</button>
       <div class="fb-note">Your taps, typed messages and answers are recorded so we can compare the flows.</div>
     </div>
-    <div class="card">
-      <h3>Tasks finished</h3>
-      <div class="stats">
-        <div class="stat"><b id="m-taps">0</b><span>taps + texts</span></div>
-        <div class="stat"><b id="m-bot">0</b><span>bot messages</span></div>
-        <div class="stat"><b id="m-screens">0</b><span>form screens</span></div>
-      </div>
-      <div id="m-tasks"></div>
-      <button class="export" id="reset" style="margin-top:12px;background:#fff;color:#c0392b;border:1px solid #e9edef">Reset this chat</button>
-    </div>
   </aside>
 
 <script>
@@ -495,6 +485,7 @@ const subEl = document.getElementById('sub');
 
 let current = 'A';
 let chats = null;
+const METRICS_KEY = 'rookbase-survey-metrics';
 
 /* ════════════════════════════════════════════════════════════════════
    Tracking: every interaction is queued and posted to the survey API
@@ -548,6 +539,9 @@ class Chat {
     this.id = id;
     this.el = document.getElementById('chat-' + id);
     this.reset();
+    // Effort stats survive reloads (localStorage) and go out with the feedback; they're never shown.
+    const saved = JSON.parse(localStorage.getItem(METRICS_KEY) || '{}')[id];
+    if (saved) Object.assign(this.m, saved, { taskStart: null });
   }
   reset() {
     this.el.innerHTML = '';
@@ -1413,23 +1407,17 @@ function renderPanel() {
   renderSurvey();
   renderMetrics();
 }
-document.getElementById('reset').onclick = () => { track('reset_chat', current); chats[current].reset(); };
 document.getElementById('review-btn').onclick = (e) => {
   const open = document.getElementById('panel').classList.toggle('open');
   e.currentTarget.classList.toggle('on', open);
   e.currentTarget.textContent = open ? 'Close' : 'Review';
   track(open ? 'review_open' : 'review_close', current);
 };
+/** Persist each flow's effort stats (called on every change). Not shown to survey takers. */
 function renderMetrics() {
-  if (!chats || !chats[current]) return;
-  const m = chats[current].m;
-  document.getElementById('m-taps').textContent = m.taps;
-  document.getElementById('m-bot').textContent = m.bot;
-  document.getElementById('m-screens').textContent = m.screens;
-  const t = document.getElementById('m-tasks');
-  t.innerHTML = m.tasks.length
-    ? `<table class="tasks"><tr><th>Completed task</th><th style="text-align:right">Taps</th><th style="text-align:right">Msgs</th><th style="text-align:right">Time</th></tr>${m.tasks.map((x) => `<tr><td>${esc(x.name)}</td><td class="n">${x.taps}</td><td class="n">${x.bot}</td><td class="n">${x.secs}s</td></tr>`).join('')}</table>`
-    : '<div class="empty">Finish a task (send, check balance, history…) to log how many taps it took.</div>';
+  if (!chats || !chats.A || !chats.B) return;
+  const pick = ({ taps, bot, screens, tasks }) => ({ taps, bot, screens, tasks: tasks.slice(-200) });
+  localStorage.setItem(METRICS_KEY, JSON.stringify({ A: pick(chats.A.m), B: pick(chats.B.m) }));
 }
 
 const SURVEY_KEY = 'rookbase-flow-survey';
@@ -1462,7 +1450,8 @@ document.getElementById('send-feedback').onclick = async (e) => {
   const answers = (f) => {
     const a = survey[f], m = chats[f].m;
     return { ease: a.ease ?? null, speed: a.speed ?? null, clarity: a.clarity ?? null, trust: a.trust ?? null,
-             notes: (a.notes || '').slice(0, 5000) || null, taps: m.taps, bot_messages: m.bot, form_screens: m.screens };
+             notes: (a.notes || '').slice(0, 5000) || null, taps: m.taps, bot_messages: m.bot, form_screens: m.screens,
+             tasks: m.tasks.slice(-200).map(({ name, taps, bot, secs }) => ({ name, taps, bot, secs })) };
   };
   const rated = (f) => QUESTIONS.some(([k]) => survey[f][k]) || (survey[f].notes || '').trim();
   if (!rated('A') && !rated('B') && !survey.prefer) { toast('Rate a flow or pick one to ship first.'); return; }

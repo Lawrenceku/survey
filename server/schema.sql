@@ -78,6 +78,9 @@ CREATE TABLE IF NOT EXISTS feedback (
   form_screens    integer,
   submitted_at    timestamptz NOT NULL DEFAULT now()
 );
+-- Finished tasks the person did in this flow (kept in their browser, sent with the feedback):
+-- [{ "name": "Send to Rookbase user", "taps": 7, "bot": 3, "secs": 12 }, ...]
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS tasks jsonb NOT NULL DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS feedback_flow_idx        ON feedback (flow);
 CREATE INDEX IF NOT EXISTS feedback_participant_idx ON feedback (participant_id, flow, submitted_at DESC);
 
