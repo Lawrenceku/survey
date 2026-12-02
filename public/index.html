@@ -1009,6 +1009,7 @@ const REFINED = {
   onText(chat, t) {
     if (/^(hi|hello|hey|menu|start|send|balance|cancel)\b/.test(t)) return REFINED.home(chat);
     if (/^history/.test(t)) { chat.startTask(); return sendHistorySize(chat); }
+    track('not_understood', chat.id, t);
     chat.bot(() => chat.text('I didn\'t understand that. Type *menu* or *send* to open Rookbase.'));
   },
 
@@ -1174,6 +1175,7 @@ const FRAG = {
     if (/^balance/.test(t)) { chat.startTask(); return FRAG.balance(chat); }
     if (/^history/.test(t)) { chat.startTask(); return sendHistorySize(chat); }
     if (/^convert|^swap/.test(t)) { chat.startTask(); return FRAG.convertSource(chat); }
+    track('not_understood', chat.id, t, { screen: chat.ctx.screen || 'MAIN_MENU' });
     chat.bot(() => chat.text(`I didn't understand that. You're on the *${chat.ctx.screen || 'MAIN_MENU'}* screen — please use the buttons or type *menu* to start over.`));
   },
   backToMenuButtons(chat) {

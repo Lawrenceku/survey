@@ -1,44 +1,47 @@
 # Rookbase WhatsApp flow survey
 
-`index.html` is a WhatsApp look-alike that lets people try two Rookbase chat flows side by side
+`public/index.html` is a WhatsApp look-alike that lets people try two Rookbase chat flows side by side
 (Flow 1 = refined all-in-one flow, Flow 2 = fragmented / progressive disclosure).
-Every tap, typed message, form screen and finished task is sent to the Python API in `server/`
+Every tap, typed message, form screen and finished task is sent to the FastAPI app in `server/`
 and stored in Postgres. People rate each flow and press **Send feedback** in the Review panel.
+A results dashboard lives at a secret path you choose (`ADMIN_PATH`).
+
+## Deploy on Vercel
+
+1. Create a Postgres database (e.g. on Render) and copy its **External** connection URL.
+2. Import this repo in Vercel. It is detected as FastAPI via `pyproject.toml`
+   (`[tool.vercel] entrypoint = "server.app:app"`); `public/` is served from Vercel's CDN.
+3. Set environment variables:
+   - `DATABASE_URL`: the Postgres URL.
+   - `ADMIN_PATH`: a hard-to-guess path, e.g. `results-7hq2kx9`. The dashboard is then at
+     `https://<your-app>.vercel.app/results-7hq2kx9`. Anyone with that link can see the results.
+4. Deploy. Tables, indexes and views are created automatically on the first request.
+
+Survey link for testers: `https://<your-app>.vercel.app/`
 
 ## Run locally
 
 ```bash
 python -m venv .venv && . .venv/Scripts/activate      # Windows Git Bash; use .venv/bin/activate elsewhere
-pip install -r server/requirements.txt
+pip install -r requirements.txt
 export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/flow_survey
-export ADMIN_TOKEN=dev-token
+export ADMIN_PATH=results-dev
 uvicorn server.app:app --reload --port 8000
 ```
 
-Open http://localhost:8000. Tables, indexes and views are created on startup (`server/schema.sql`).
+Survey: http://localhost:8000 · Dashboard: http://localhost:8000/results-dev
 
-## Deploy on Render
+## Routes
 
-Either use the blueprint (`render.yaml`: web service + free Postgres), or by hand:
-
-1. Create a PostgreSQL database.
-2. Create a Web Service from this repo:
-   - Build: `pip install -r server/requirements.txt`
-   - Start: `uvicorn server.app:app --host 0.0.0.0 --port $PORT`
-   - Env: `DATABASE_URL` = the database's **Internal Database URL**, `ADMIN_TOKEN` = any long secret.
-
-The API serves the page at `/`, so no other hosting is needed. If you host `index.html` elsewhere,
-set `<meta name="survey-api" content="https://your-api.onrender.com">` in it and
-`ALLOWED_ORIGINS` on the API.
-
-## API
-
-| Method | Path            | Purpose |
-|--------|-----------------|---------|
-| POST   | `/api/events`   | Batched interaction events (also accepts `text/plain` from `sendBeacon`) |
-| POST   | `/api/feedback` | Star ratings, notes, preferred flow, effort totals |
-| GET    | `/api/stats`    | Summary of the analysis views. Header: `Authorization: Bearer $ADMIN_TOKEN` |
-| GET    | `/health`       | Health check |
+| Method | Path                               | Purpose |
+|--------|------------------------------------|---------|
+| GET    | `/`                                | Survey page |
+| POST   | `/api/events`                      | Batched interaction events (also accepts `text/plain` from `sendBeacon`) |
+| POST   | `/api/feedback`                    | Star ratings, notes, preferred flow, effort totals |
+| GET    | `/<ADMIN_PATH>`                    | Results dashboard |
+| GET    | `/<ADMIN_PATH>/data`               | Dashboard data (JSON) |
+| GET    | `/<ADMIN_PATH>/export/<name>.csv`  | CSV download: `latest_feedback`, `feedback`, `task_runs`, `events`, `sessions`, `participants`, `flow_scores`, `task_effort` |
+| GET    | `/health`                          | Health check |
 
 ## Data
 
@@ -54,15 +57,8 @@ Flow `A` = Flow 1 (refined), `B` = Flow 2 (fragmented).
 
 Event `type`s: `session_start`, `tap` (label says what: `reply_button`, `open_list`, `list_pick`, `open_form`,
 `form_chip`, `form_radio`, `form_dropdown`, `form_checkbox`, `form_link`, `form_submit`), `typed`,
-`bot_message`, `form_screen`, `form_back_or_close`, `task_complete`, `switch_flow`, `reset_chat`,
-`review_open`, `review_close`, `rating`, `notes_edit`, `prefer`, `feedback_sent`.
+`not_understood`, `bot_message`, `form_screen`, `form_back_or_close`, `task_complete`, `switch_flow`,
+`reset_chat`, `review_open`, `review_close`, `rating`, `notes_edit`, `prefer`, `feedback_sent`.
 PINs are never recorded.
 
-Ready-made views: `v_flow_scores`, `v_preference`, `v_task_effort`, `v_event_counts`,
-`v_session_summary`, `v_latest_feedback`.
-
-```sql
-SELECT * FROM v_flow_scores;                       -- average ratings per flow
-SELECT * FROM v_task_effort ORDER BY task, flow;   -- taps / seconds per task per flow
-SELECT * FROM v_preference;                        -- which flow people would ship
-```
+Views: `v_flow_scores`, `v_preference`, `v_task_effort`, `v_event_counts`, `v_session_summary`, `v_latest_feedback`.

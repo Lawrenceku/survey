@@ -1,0 +1,15 @@
+[project]
+name = "rookbase-flow-survey"
+version = "0.1.0"
+requires-python = ">=3.12"
+# Keep in sync with requirements.txt (used for local installs).
+dependencies = [
+  "fastapi==0.115.6",
+  "uvicorn[standard]==0.34.0",
+  "psycopg[binary]==3.2.3",
+  "psycopg-pool==3.2.4",
+  "pydantic==2.10.4",
+]
+
+[tool.vercel]
+entrypoint = "server.app:app"

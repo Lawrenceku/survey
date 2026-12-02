@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Flow survey results</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-0: #f4f4f2;
+    --surface-1: #fcfcfb;
+    --border: #e4e3df;
+    --grid: #ecebe7;
+    --track: #f0efec;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #7a7974;
+    --series-1: #2a78d6;   /* Flow 1 */
+    --series-2: #eb6834;   /* Flow 2 */
+    --tip-bg: #0b0b0b;
+    --tip-fg: #fcfcfb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-0: #111110;
+      --surface-1: #1a1a19;
+      --border: #2c2c2a;
+      --grid: #262624;
+      --track: #262624;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #8f8e86;
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --tip-bg: #f0efec;
+      --tip-fg: #1a1a19;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    min-height: 100vh; background: var(--surface-0); color: var(--text-primary);
+    font: 14px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 28px 24px 60px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+  .sub { color: var(--text-muted); font-size: 13px; margin-top: 2px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 8px;
+    padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .btn:hover { border-color: var(--text-muted); }
+  .btn.on { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  .grid { display: grid; gap: 16px; }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 860px) { .g4 { grid-template-columns: 1fr 1fr; } .g2 { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; min-width: 0; }
+  .card h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .card .desc { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 14px; }
+  .tile .label { color: var(--text-secondary); font-size: 13px; }
+  .tile .value { font-size: 30px; font-weight: 650; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .note { color: var(--text-muted); font-size: 12px; }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .s1 { background: var(--series-1); }
+  .s2 { background: var(--series-2); }
+
+  /* preference */
+  .pref-heroes { display: flex; gap: 32px; margin-bottom: 14px; }
+  .pref-heroes .n { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .pref-heroes .l { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .stack { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; background: var(--track); }
+  .stack div { height: 100%; }
+
+  /* grouped horizontal bars */
+  .hbars { display: grid; gap: 12px; }
+  .hrow { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; }
+  .hrow .name { font-size: 13px; color: var(--text-secondary); }
+  .pair { display: grid; gap: 2px; }
+  .bar-line { display: flex; align-items: center; gap: 8px; height: 14px; }
+  .bar-track { flex: 1; height: 12px; position: relative; }
+  .bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar.c1 { background: var(--series-1); }
+  .bar.c2 { background: var(--series-2); }
+  .bar-val { width: 64px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .axis { display: grid; grid-template-columns: 150px 1fr; gap: 12px; margin-top: 6px; }
+  .axis .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-right: 72px; }
+
+  /* columns */
+  .cols { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--grid); position: relative; }
+  .cols .c { flex: 1; position: relative; height: 100%; display: flex; align-items: flex-end; }
+  .cols .c i { display: block; width: 100%; background: var(--series-1); border-radius: 4px 4px 0 0; min-height: 0; }
+  .cols .c:hover i { opacity: .8; }
+  .cols-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--text-muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .empty { color: var(--text-muted); font-size: 13px; padding: 10px 0; }
+
+  .notes { display: grid; gap: 10px; max-height: 520px; overflow-y: auto; }
+  .note-card { border: 1px solid var(--grid); border-radius: 10px; padding: 10px 12px; }
+  .note-card .meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+  .note-card p { margin: 0; white-space: pre-wrap; }
+  .filters { display: flex; gap: 6px; margin-bottom: 12px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .tip {
+    position: fixed; pointer-events: none; background: var(--tip-bg); color: var(--tip-fg); font-size: 12px;
+    padding: 6px 9px; border-radius: 6px; z-index: 10; opacity: 0; transition: opacity .1s; white-space: nowrap;
+  }
+  .tip.show { opacity: 1; }
+  .err { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Flow survey results</h1>
+        <div class="sub" id="updated">Loading…</div>
+      </div>
+      <button class="btn" id="refresh">Refresh</button>
+    </header>
+
+    <div id="error"></div>
+
+    <section class="grid g4" id="tiles"></section>
+
+    <section class="grid g2">
+      <div class="card">
+        <h2>Which flow should we ship?</h2>
+        <div class="desc">Each person's latest answer.</div>
+        <div id="pref"></div>
+      </div>
+      <div class="card">
+        <h2>Ratings</h2>
+        <div class="desc">Average stars out of 5, from each person's latest feedback.</div>
+        <div id="scores"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Effort per task</h2>
+      <div class="desc">Median taps and typed messages it took to finish each task. Fewer is easier.</div>
+      <div id="effort"></div>
+    </section>
+
+    <section class="card">
+      <h2>How people used each flow</h2>
+      <div class="desc">All recorded activity, whether or not they sent feedback.</div>
+      <div class="scroll" id="behaviour"></div>
+    </section>
+
+    <section class="grid g2">
+      <div class="card">
+        <h2>Sessions per day</h2>
+        <div class="desc">Page visits over the last 30 days.</div>
+        <div id="daily"></div>
+      </div>
+      <div class="card">
+        <h2>Typed messages the bot didn't understand</h2>
+        <div class="desc">What people tried to type that matched no option or command.</div>
+        <div class="scroll" id="unmatched"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Notes</h2>
+      <div class="desc">Written feedback, newest first.</div>
+      <div class="filters" id="note-filters"></div>
+      <div class="notes" id="notes"></div>
+    </section>
+
+    <section class="card">
+      <h2>Recent sessions</h2>
+      <div class="desc">Latest 100 page visits.</div>
+      <div class="scroll" id="sessions"></div>
+    </section>
+
+    <section class="card">
+      <h2>Download raw data</h2>
+      <div class="desc">CSV files that open in Excel or Google Sheets.</div>
+      <div class="downloads" id="downloads"></div>
+    </section>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const BASE = location.pathname.replace(/\/+$/, '');
+const FLOWS = { A: { name: 'Flow 1', sw: 's1', bar: 'c1' }, B: { name: 'Flow 2', sw: 's2', bar: 'c2' } };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = (v, d = 0) => (v == null || isNaN(v) ? '–' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
+const legend = (extra = {}) => `<div class="legend">${Object.entries(FLOWS).map(([k, f]) =>
+  `<span><i class="sw ${f.sw}"></i>${f.name}${extra[k] != null ? ` <span style="color:var(--text-muted)">· ${extra[k]}</span>` : ''}</span>`).join('')}</div>`;
+const flowChip = (k) => k ? `<span class="chip"><i class="sw ${FLOWS[k].sw}"></i>${FLOWS[k].name}</span>` : '–';
+const when = (iso) => iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+const dur = (s) => s == null ? '–' : s < 60 ? `${Math.round(s)}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+
+/* grouped horizontal bars: rows = [{ name, A, B, tipA, tipB }] on a fixed max */
+function hbars(rows, max, fmt) {
+  if (!rows.length) return '<div class="empty">No data yet.</div>';
+  const step = max <= 5 ? 1 : max / 4;
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => `<span>${num(i * step)}</span>`).join('');
+  return `<div class="hbars">${rows.map((r) => `
+    <div class="hrow"><div class="name">${esc(r.name)}</div><div class="pair">
+      ${['A', 'B'].map((k) => `<div class="bar-line" data-tip="${esc(`${FLOWS[k].name} · ${r.name}: ${r[k] == null ? 'no data' : fmt(r[k])}${r['tip' + k] ? ' · ' + r['tip' + k] : ''}`)}">
+        <div class="bar-track">${r[k] == null ? '' : `<div class="bar ${FLOWS[k].bar}" style="width:${Math.max(0, Math.min(100, (r[k] / max) * 100))}%"></div>`}</div>
+        <span class="bar-val">${r[k] == null ? '–' : fmt(r[k])}</span></div>`).join('')}
+    </div></div>`).join('')}</div>
+    <div class="axis"><div></div><div class="ticks">${ticks}</div></div>`;
+}
+
+function render(d) {
+  const t = d.totals;
+  $('updated').textContent = `Updated ${new Date(d.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · last activity ${when(t.last_event_at)} · refreshes every 30s`;
+
+  /* tiles */
+  $('tiles').innerHTML = [
+    ['People', t.participants, 'Unique browsers'],
+    ['Sessions', t.sessions, 'Page visits'],
+    ['Gave feedback', t.feedback_people, t.participants ? `${Math.round((t.feedback_people / t.participants) * 100)}% of people` : ''],
+    ['Tasks finished', t.tasks, `${num(t.taps)} taps · ${num(t.typed)} typed`],
+  ].map(([l, v, n]) => `<div class="card tile"><div class="label">${l}</div><div class="value">${num(v)}</div><div class="note">${esc(n)}</div></div>`).join('');
+
+  /* preference */
+  const pref = { A: 0, B: 0 };
+  d.preference.forEach((p) => (pref[p.preferred_flow] = p.participants));
+  const ptotal = pref.A + pref.B;
+  $('pref').innerHTML = ptotal
+    ? `<div class="pref-heroes">${['A', 'B'].map((k) => `<div><div class="n">${Math.round((pref[k] / ptotal) * 100)}%</div>
+         <div class="l"><i class="sw ${FLOWS[k].sw}"></i>${FLOWS[k].name} · ${pref[k]} ${pref[k] === 1 ? 'person' : 'people'}</div></div>`).join('')}</div>
+       <div class="stack">${['A', 'B'].filter((k) => pref[k]).map((k) =>
+         `<div class="${FLOWS[k].bar === 'c1' ? 's1' : 's2'}" style="flex:${pref[k]}" data-tip="${FLOWS[k].name}: ${pref[k]} of ${ptotal}"></div>`).join('')}</div>`
+    : '<div class="empty">Nobody has picked a flow yet.</div>';
+
+  /* scores */
+  const sc = {}; d.scores.forEach((s) => (sc[s.flow] = s));
+  const Q = [['avg_overall', 'Overall'], ['avg_ease', 'Easy to use'], ['avg_speed', 'Fast to finish'], ['avg_clarity', 'Clear what to do next'], ['avg_trust', 'Feels safe with money']];
+  $('scores').innerHTML = d.scores.length
+    ? legend({ A: sc.A ? `${sc.A.responses} responses` : '0 responses', B: sc.B ? `${sc.B.responses} responses` : '0 responses' }) +
+      hbars(Q.map(([k, name]) => ({ name, A: sc.A?.[k] ?? null, B: sc.B?.[k] ?? null })), 5, (v) => num(v, 1))
+    : '<div class="empty">No ratings yet.</div>';
+
+  /* effort per task */
+  const tasks = {};
+  d.task_effort.forEach((r) => ((tasks[r.task] ||= { name: r.task })[r.flow] = r));
+  const trows = Object.values(tasks);
+  const maxTaps = Math.max(5, ...d.task_effort.map((r) => r.median_taps || 0));
+  const niceMax = Math.ceil(maxTaps / 4) * 4;
+  $('effort').innerHTML = trows.length
+    ? legend() + hbars(trows.map((r) => ({
+        name: r.name, A: r.A?.median_taps ?? null, B: r.B?.median_taps ?? null,
+        tipA: r.A ? `${r.A.runs} runs, ${dur(r.A.median_seconds)} median` : '', tipB: r.B ? `${r.B.runs} runs, ${dur(r.B.median_seconds)} median` : '',
+      })), niceMax, (v) => `${num(v, v % 1 ? 1 : 0)} taps`) +
+      `<div class="scroll" style="margin-top:18px"><table><tr><th>Task</th><th>Flow</th><th class="n">Runs</th><th class="n">People</th><th class="n">Median taps</th><th class="n">Avg taps</th><th class="n">Avg bot messages</th><th class="n">Median time</th></tr>
+       ${d.task_effort.map((r) => `<tr><td>${esc(r.task)}</td><td>${flowChip(r.flow)}</td><td class="n">${num(r.runs)}</td><td class="n">${num(r.participants)}</td><td class="n">${num(r.median_taps, 1)}</td><td class="n">${num(r.avg_taps, 1)}</td><td class="n">${num(r.avg_bot_messages, 1)}</td><td class="n">${dur(r.median_seconds)}</td></tr>`).join('')}</table></div>`
+    : '<div class="empty">No finished tasks yet.</div>';
+
+  /* behaviour */
+  const bh = {}; d.behaviour.forEach((b) => (bh[b.flow] = b));
+  const rowsB = [
+    ['People who used it', (b) => num(b.people)],
+    ['Taps', (b) => num(b.taps)],
+    ['Typed messages', (b) => num(b.typed)],
+    ['…understood by the bot', (b) => b.typed ? `${Math.round(((b.typed - b.not_understood) / b.typed) * 100)}%` : '–'],
+    ['Form screens opened', (b) => num(b.form_screens)],
+    ['Forms submitted', (b) => num(b.form_submits)],
+    ['Forms closed or backed out of', (b) => num(b.form_closes)],
+    ['Tasks finished', (b) => num(b.tasks)],
+    ['Taps + texts per finished task', (b) => b.tasks ? num((b.taps + b.typed) / b.tasks, 1) : '–'],
+  ];
+  $('behaviour').innerHTML = d.behaviour.length
+    ? `<table><tr><th></th>${['A', 'B'].map((k) => `<th class="n">${flowChip(k)}</th>`).join('')}</tr>
+       ${rowsB.map(([l, f]) => `<tr><td>${l}</td>${['A', 'B'].map((k) => `<td class="n">${bh[k] ? f(bh[k]) : '–'}</td>`).join('')}</tr>`).join('')}</table>`
+    : '<div class="empty">No activity yet.</div>';
+
+  /* daily */
+  const maxDay = Math.max(1, ...d.daily.map((x) => x.sessions));
+  $('daily').innerHTML = `<div class="cols">${d.daily.map((x) => {
+    const label = new Date(x.day + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' });
+    return `<div class="c" data-tip="${label}: ${x.sessions} session${x.sessions === 1 ? '' : 's'}"><i style="height:${(x.sessions / maxDay) * 100}%"></i></div>`;
+  }).join('')}</div>
+  <div class="cols-x"><span>${d.daily.length ? new Date(d.daily[0].day + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}</span><span>peak ${maxDay}/day</span><span>Today</span></div>`;
+
+  /* unmatched typed */
+  $('unmatched').innerHTML = d.unmatched_typed.length
+    ? `<table><tr><th>Message</th><th>Flow</th><th class="n">Times</th></tr>${d.unmatched_typed.map((u) => `<tr><td>${esc(u.text)}</td><td>${flowChip(u.flow)}</td><td class="n">${u.times}</td></tr>`).join('')}</table>`
+    : '<div class="empty">Nothing yet.</div>';
+
+  /* notes */
+  renderNotes(d.notes);
+
+  /* sessions */
+  $('sessions').innerHTML = d.sessions.length
+    ? `<table><tr><th>Started</th><th class="n">Length</th><th class="n">Flow 1 taps</th><th class="n">Flow 2 taps</th><th class="n">Typed</th><th class="n">Tasks</th><th class="n">Switches</th><th>Feedback</th></tr>
+       ${d.sessions.map((s) => `<tr><td>${when(s.started_at)}</td><td class="n">${dur(s.duration)}</td><td class="n">${s.taps_flow1}</td><td class="n">${s.taps_flow2}</td><td class="n">${s.typed_messages}</td><td class="n">${s.tasks_completed}</td><td class="n">${s.flow_switches}</td><td>${s.sent_feedback ? 'Sent' : '–'}</td></tr>`).join('')}</table>`
+    : '<div class="empty">No sessions yet.</div>';
+}
+
+let noteFilter = 'all', lastNotes = [];
+function renderNotes(notes) {
+  lastNotes = notes;
+  $('note-filters').innerHTML = [['all', 'All'], ['A', 'Flow 1'], ['B', 'Flow 2']].map(([k, l]) =>
+    `<button class="btn ${noteFilter === k ? 'on' : ''}" data-f="${k}">${l} (${k === 'all' ? notes.length : notes.filter((n) => n.flow === k).length})</button>`).join('');
+  $('note-filters').querySelectorAll('button').forEach((b) => (b.onclick = () => { noteFilter = b.dataset.f; renderNotes(lastNotes); }));
+  const list = notes.filter((n) => noteFilter === 'all' || n.flow === noteFilter);
+  const stars = (n) => [['Ease', n.ease], ['Speed', n.speed], ['Clarity', n.clarity], ['Trust', n.trust]].filter(([, v]) => v).map(([l, v]) => `${l} ${v}/5`).join(' · ');
+  $('notes').innerHTML = list.length
+    ? list.map((n) => `<div class="note-card"><div class="meta">${flowChip(n.flow)}<span>${esc(stars(n) || 'No stars')}</span>${n.preferred_flow ? `<span>Would ship ${FLOWS[n.preferred_flow].name}</span>` : ''}<span>${when(n.submitted_at)}</span></div><p>${esc(n.notes)}</p></div>`).join('')
+    : '<div class="empty">No notes yet.</div>';
+}
+
+$('downloads').innerHTML = [
+  ['latest_feedback', 'Feedback (latest per person)'], ['feedback', 'Feedback (every send)'], ['task_runs', 'Finished tasks'],
+  ['events', 'Every tap & message'], ['sessions', 'Sessions'], ['participants', 'People'], ['flow_scores', 'Ratings summary'], ['task_effort', 'Task effort summary'],
+].map(([k, l]) => `<a class="btn" href="${BASE}/export/${k}.csv" download>${l}</a>`).join('');
+
+/* tooltip */
+const tip = $('tip');
+document.addEventListener('mousemove', (e) => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.classList.remove('show'); return; }
+  tip.textContent = t.dataset.tip;
+  const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+  tip.classList.add('show');
+});
+
+async function load() {
+  try {
+    const r = await fetch(BASE + '/data', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    render(await r.json());
+    $('error').innerHTML = '';
+  } catch (e) {
+    $('error').innerHTML = `<div class="err">Couldn't load results: ${esc(e.message)}</div>`;
+  }
+}
+$('refresh').onclick = load;
+load();
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+</script>
+</body>
+</html>
