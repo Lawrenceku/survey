@@ -4,20 +4,28 @@
 (Flow 1 = refined all-in-one flow, Flow 2 = fragmented / progressive disclosure).
 Every tap, typed message, form screen and finished task is sent to the FastAPI app in `server/`
 and stored in Postgres. People rate each flow and press **Send feedback** in the Review panel.
-A results dashboard lives at a secret path you choose (`ADMIN_PATH`).
+Results are on a public dashboard at `/admin` on the backend.
 
-## Deploy on Vercel
+## Deploy: page on Vercel, API + database on Render
 
-1. Create a Postgres database (e.g. on Render) and copy its **External** connection URL.
-2. Import this repo in Vercel. It is detected as FastAPI via `pyproject.toml`
-   (`[tool.vercel] entrypoint = "server.app:app"`); `public/` is served from Vercel's CDN.
-3. Set environment variables:
-   - `DATABASE_URL`: the Postgres URL.
-   - `ADMIN_PATH`: a hard-to-guess path, e.g. `results-7hq2kx9`. The dashboard is then at
-     `https://<your-app>.vercel.app/results-7hq2kx9`. Anyone with that link can see the results.
-4. Deploy. Tables, indexes and views are created automatically on the first request.
+**Render**
+1. Create a PostgreSQL database.
+2. Create a Web Service from this repo:
+   - Build: `pip install -r requirements.txt`
+   - Start: `uvicorn server.app:app --host 0.0.0.0 --port $PORT`
+   - Env: `DATABASE_URL` = the database's **Internal Database URL**,
+     `ALLOWED_ORIGINS` = your Vercel URL (e.g. `https://your-survey.vercel.app`).
 
-Survey link for testers: `https://<your-app>.vercel.app/`
+**Vercel**
+1. Import this repo and set **Root Directory** to `public` (a plain static site).
+2. In `public/index.html`, set the API address:
+   `<meta name="survey-api" content="https://your-service.onrender.com">`
+
+Survey for testers: `https://your-survey.vercel.app/`
+Dashboard: `https://your-service.onrender.com/admin` (no login; anyone with the link can see it)
+
+Render's free plan sleeps after ~15 minutes idle (first request then takes up to a minute)
+and free databases expire after ~30 days, so download the CSVs from the dashboard before then.
 
 ## Run locally
 
@@ -25,23 +33,24 @@ Survey link for testers: `https://<your-app>.vercel.app/`
 python -m venv .venv && . .venv/Scripts/activate      # Windows Git Bash; use .venv/bin/activate elsewhere
 pip install -r requirements.txt
 export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/flow_survey
-export ADMIN_PATH=results-dev
 uvicorn server.app:app --reload --port 8000
 ```
 
-Survey: http://localhost:8000 · Dashboard: http://localhost:8000/results-dev
+Survey: http://localhost:8000 · Dashboard: http://localhost:8000/admin
+
+Tables, indexes and views are created automatically on the first request (`server/schema.sql`).
 
 ## Routes
 
-| Method | Path                               | Purpose |
-|--------|------------------------------------|---------|
-| GET    | `/`                                | Survey page |
-| POST   | `/api/events`                      | Batched interaction events (also accepts `text/plain` from `sendBeacon`) |
-| POST   | `/api/feedback`                    | Star ratings, notes, preferred flow, effort totals |
-| GET    | `/<ADMIN_PATH>`                    | Results dashboard |
-| GET    | `/<ADMIN_PATH>/data`               | Dashboard data (JSON) |
-| GET    | `/<ADMIN_PATH>/export/<name>.csv`  | CSV download: `latest_feedback`, `feedback`, `task_runs`, `events`, `sessions`, `participants`, `flow_scores`, `task_effort` |
-| GET    | `/health`                          | Health check |
+| Method | Path                        | Purpose |
+|--------|-----------------------------|---------|
+| GET    | `/`                         | Survey page (local dev; on Vercel it's served from `public/`) |
+| POST   | `/api/events`               | Batched interaction events (also accepts `text/plain` from `sendBeacon`) |
+| POST   | `/api/feedback`             | Star ratings, notes, preferred flow, effort totals |
+| GET    | `/admin`                    | Results dashboard |
+| GET    | `/admin/data`               | Dashboard data (JSON) |
+| GET    | `/admin/export/<name>.csv`  | CSV download: `latest_feedback`, `feedback`, `task_runs`, `events`, `sessions`, `participants`, `flow_scores`, `task_effort` |
+| GET    | `/health`                   | Health check |
 
 ## Data
 

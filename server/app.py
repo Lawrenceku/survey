@@ -5,13 +5,12 @@ Rookbase flow survey API (runs on Vercel as a FastAPI function, or locally with 
   GET  /health                    liveness + database check
   POST /api/events                batched interaction events from the page
   POST /api/feedback              ratings, notes and preferred flow
-  GET  /<ADMIN_PATH>              results dashboard (anyone with the path can view it)
-  GET  /<ADMIN_PATH>/data         dashboard data as JSON
-  GET  /<ADMIN_PATH>/export/<name>.csv   raw tables / views as CSV
+  GET  /admin                     results dashboard (public, no login)
+  GET  /admin/data                dashboard data as JSON
+  GET  /admin/export/<name>.csv   raw tables / views as CSV
 
 Env:
   DATABASE_URL     postgres connection string
-  ADMIN_PATH       secret path for the dashboard (dashboard is off when unset)
   ALLOWED_ORIGINS  comma-separated origins allowed to call the API (default: *)
 """
 from __future__ import annotations
@@ -63,11 +62,6 @@ def pool() -> ConnectionPool:
                 conn.execute("SELECT pg_advisory_unlock(424242)")
         _schema_ready = True
     return _pool
-
-
-def admin_path() -> Optional[str]:
-    p = (os.environ.get("ADMIN_PATH") or "").strip().strip("/")
-    return p or None
 
 
 # ── Payloads ─────────────────────────────────────────────────────────────────
@@ -308,11 +302,6 @@ EXPORTS: dict[str, str] = {
 }
 
 
-def check_admin(slug: str) -> None:
-    if not admin_path() or slug != admin_path():
-        raise HTTPException(404, "Not Found")
-
-
 def _jsonable(v: Any) -> Any:
     if isinstance(v, datetime):
         return v.astimezone(timezone.utc).isoformat()
@@ -327,15 +316,13 @@ def _jsonable(v: Any) -> Any:
     return v
 
 
-@app.get("/{slug}")
-def dashboard(slug: str):
-    check_admin(slug)
+@app.get("/admin")
+def dashboard():
     return FileResponse(HERE / "admin.html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
-@app.get("/{slug}/data")
-def dashboard_data(slug: str):
-    check_admin(slug)
+@app.get("/admin/data")
+def dashboard_data():
     out: dict[str, Any] = {"generated_at": datetime.now(timezone.utc).isoformat()}
     with pool().connection() as conn, conn.cursor() as cur:
         for key, sql in DASHBOARD_QUERIES.items():
@@ -346,9 +333,8 @@ def dashboard_data(slug: str):
     return Response(json.dumps(out), media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
-@app.get("/{slug}/export/{name}.csv")
-def export_csv(slug: str, name: str):
-    check_admin(slug)
+@app.get("/admin/export/{name}.csv")
+def export_csv(name: str):
     sql = EXPORTS.get(name)
     if not sql:
         raise HTTPException(404, "Unknown export")
