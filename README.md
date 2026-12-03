@@ -57,7 +57,7 @@ Tables, indexes and views are created automatically on the first request (`serve
 | Table          | One row per |
 |----------------|-------------|
 | `participants` | browser (random id kept in localStorage) |
-| `sessions`     | page load (user agent, viewport, referrer) |
+| `sessions`     | page load (viewport) |
 | `events`       | interaction, in order (`seq`), with a JSON `detail` |
 | `task_runs`    | finished task: taps, bot messages, seconds |
 | `feedback`     | flow per "Send feedback" press |
@@ -65,9 +65,9 @@ Tables, indexes and views are created automatically on the first request (`serve
 Flow `A` = Flow 1 (refined), `B` = Flow 2 (fragmented).
 
 Event `type`s: `session_start`, `tap` (label says what: `reply_button`, `open_list`, `list_pick`, `open_form`,
-`form_chip`, `form_radio`, `form_dropdown`, `form_checkbox`, `form_link`, `form_submit`), `typed`,
-`not_understood`, `bot_message`, `form_screen`, `form_back_or_close`, `task_complete`, `switch_flow`,
-`reset_chat`, `review_open`, `review_close`, `rating`, `notes_edit`, `prefer`, `feedback_sent`.
-PINs are never recorded.
+`form_chip`, `form_radio`, `form_dropdown`, `form_checkbox`, `form_link`, `form_submit`, `open_image`, `save_image`),
+`typed`, `not_understood`, `form_screen`, `form_back_or_close`, `task_complete`, `switch_flow`,
+`feedback_sent`. Bot messages, review-panel clicks and form field values are not stored; ratings, notes and
+the preferred flow are in `feedback`. PINs are never recorded.
 
 Views: `v_flow_scores`, `v_preference`, `v_task_effort`, `v_event_counts`, `v_session_summary`, `v_latest_feedback`.

@@ -88,9 +88,7 @@ class Event(BaseModel):
 class ClientInfo(BaseModel):
     participant_id: UUID
     session_id: UUID
-    user_agent: Optional[str] = Field(default=None, max_length=500)
     viewport: Optional[str] = Field(default=None, max_length=40)
-    referrer: Optional[str] = Field(default=None, max_length=500)
 
 
 class EventBatch(ClientInfo):
@@ -126,6 +124,10 @@ class Feedback(ClientInfo):
     flows: dict[Flow, FlowAnswers]
 
 
+# Event types no longer stored (the feedback table already has the final answers).
+SKIPPED_EVENTS = {"bot_message", "review_open", "review_close", "rating", "notes_edit", "prefer"}
+
+
 # ── App ──────────────────────────────────────────────────────────────────────
 
 
@@ -159,11 +161,11 @@ def touch_session(cur, c: ClientInfo) -> None:
     )
     cur.execute(
         """
-        INSERT INTO sessions (id, participant_id, user_agent, viewport, referrer)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO sessions (id, participant_id, viewport)
+        VALUES (%s, %s, %s)
         ON CONFLICT (id) DO UPDATE SET last_seen = now()
         """,
-        (c.session_id, c.participant_id, c.user_agent, c.viewport, c.referrer),
+        (c.session_id, c.participant_id, c.viewport),
     )
 
 
@@ -183,6 +185,8 @@ def health():
 @app.post("/api/events")
 async def events(request: Request):
     batch: EventBatch = await read_json(request, EventBatch)
+    # Older copies of the page may still send these; they aren't worth the space.
+    batch.events = [e for e in batch.events if e.type not in SKIPPED_EVENTS]
     with pool().connection() as conn, conn.cursor() as cur:
         touch_session(cur, batch)
         cur.executemany(

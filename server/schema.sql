@@ -16,10 +16,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   participant_id  uuid NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
   started_at      timestamptz NOT NULL DEFAULT now(),
   last_seen       timestamptz NOT NULL DEFAULT now(),
-  user_agent      text,
-  viewport        text,
-  referrer        text
+  viewport        text
 );
+-- Browser string and referrer were dropped to save space.
+ALTER TABLE sessions DROP COLUMN IF EXISTS user_agent;
+ALTER TABLE sessions DROP COLUMN IF EXISTS referrer;
 CREATE INDEX IF NOT EXISTS sessions_participant_idx ON sessions (participant_id);
 CREATE INDEX IF NOT EXISTS sessions_started_idx     ON sessions (started_at);
 
@@ -38,9 +39,10 @@ CREATE TABLE IF NOT EXISTS events (
   UNIQUE (session_id, seq)                       -- retries never double count
 );
 CREATE INDEX IF NOT EXISTS events_participant_idx ON events (participant_id);
-CREATE INDEX IF NOT EXISTS events_flow_type_idx   ON events (flow, type);
-CREATE INDEX IF NOT EXISTS events_client_ts_idx   ON events (client_ts);
-CREATE INDEX IF NOT EXISTS events_detail_idx      ON events USING gin (detail jsonb_path_ops);
+-- Nothing queries by these, and the JSON index alone can rival the table's size.
+DROP INDEX IF EXISTS events_flow_type_idx;
+DROP INDEX IF EXISTS events_client_ts_idx;
+DROP INDEX IF EXISTS events_detail_idx;
 
 -- ── Finished tasks, pulled out of events for easy maths ─────────────────────
 CREATE TABLE IF NOT EXISTS task_runs (
