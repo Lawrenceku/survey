@@ -165,6 +165,23 @@
   .bubble .hdr { font-weight: 700; margin-bottom: 3px; }
   .bubble .ftr { color: var(--wa-sub); font-size: 13px; margin-top: 4px; }
   .bubble code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: rgba(0,0,0,.04); padding: 0 3px; border-radius: 3px; }
+  /* image message (receipt) */
+  .bubble.media { padding: 3px 3px 7px; width: 262px; }
+  .bubble.media > img { display: block; width: 100%; border-radius: 6px; cursor: zoom-in; background: #f0f2f5; }
+  .bubble.media .cap { padding: 5px 6px 0; }
+  .bubble.media .cap:empty { display: none; }
+  .viewer {
+    position: absolute; inset: 0; z-index: 60; background: #0b0b0c; display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none; transition: opacity .15s;
+  }
+  .viewer.show { opacity: 1; pointer-events: auto; }
+  .viewer .vbar { display: flex; align-items: center; gap: 12px; padding: 54px 14px 10px; color: #fff; }
+  .viewer .vbar .t { flex: 1; font-size: 15px; font-weight: 600; }
+  .viewer .vbar .t small { display: block; font-weight: 400; font-size: 12px; opacity: .7; }
+  .viewer .vbar button, .viewer .vbar a { background: none; border: 0; color: #fff; cursor: pointer; padding: 4px; display: inline-flex; font-size: 14px; text-decoration: none; }
+  .viewer .vbar svg { width: 22px; height: 22px; }
+  .viewer .vimg { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 10px 12px 24px; }
+  .viewer .vimg img { max-width: 100%; height: auto; border-radius: 4px; }
   .meta {
     float: right; margin: 6px 0 -4px 10px; font-size: 11px; color: var(--wa-sub); display: inline-flex; align-items: center; gap: 3px; position: relative; top: 4px;
   }
@@ -378,6 +395,7 @@
       </form>
 
       <div class="overlay" id="overlay"></div>
+      <div class="viewer" id="viewer"></div>
       <div class="toast" id="toast"></div>
     </div>
   </div>
@@ -621,11 +639,23 @@ class Chat {
     this.push(r);
     this.botLog('text', body);
   }
-  buttons({ header, body, footer, buttons, onReply }) {
+  /** WhatsApp image message with an optional caption (used for receipts). */
+  image({ src, caption, name }) {
     const r = this.row('in');
-    const b = el('div', 'bubble',
-      (header ? `<div class="hdr">${waMd(header)}</div>` : '') + waMd(body) +
-      (footer ? `<div class="ftr">${waMd(footer)}</div>` : '') + this.meta(false));
+    const b = el('div', 'bubble media', `<img alt="Receipt" src="${src}"><div class="cap">${caption ? waMd(caption) : ''}${this.meta(false)}</div>`);
+    b.querySelector('img').onclick = () => { this.tap('open_image', { name }); openViewer(src, name); };
+    r.appendChild(b); this.push(r);
+    this.botLog('image', caption || name);
+  }
+  buttons({ header, body, footer, buttons, onReply, image }) {
+    const r = this.row('in');
+    const inner = (header ? `<div class="hdr">${waMd(header)}</div>` : '') + waMd(body) +
+      (footer ? `<div class="ftr">${waMd(footer)}</div>` : '') + this.meta(false);
+    // Interactive messages can carry an image header; the receipt goes there.
+    const b = image
+      ? el('div', 'bubble media', `<img alt="Receipt" src="${image.src}"><div class="cap">${inner}</div>`)
+      : el('div', 'bubble', inner);
+    if (image) b.querySelector('img').onclick = () => { this.tap('open_image', { name: image.name }); openViewer(image.src, image.name); };
     r.appendChild(b);
     const wrap = el('div', 'reply-btns');
     buttons.forEach((btn) => {
@@ -716,6 +746,17 @@ function openList(chat, { title, sections, onPick }) {
   sheet.querySelector('.x').onclick = closeOverlay;
   send.onclick = () => { chat.tap('list_pick', { list: title, title: picked.title }); closeOverlay(); onPick(picked); };
   showOverlay();
+}
+/* Full-screen image viewer (WhatsApp media view) */
+function openViewer(src, name = 'receipt') {
+  const v = document.getElementById('viewer');
+  v.innerHTML = `<div class="vbar"><button class="x" aria-label="Close">${I.back}</button>` +
+    `<div class="t">Rookbase<small>${esc(nowHM())}</small></div>` +
+    `<a href="${src}" download="${esc(name)}.png" aria-label="Save">Save</a></div>` +
+    `<div class="vimg"><img alt="Receipt" src="${src}"></div>`;
+  v.querySelector('.x').onclick = () => v.classList.remove('show');
+  v.querySelector('a').onclick = () => track('tap', current, 'save_image', { name });
+  requestAnimationFrame(() => v.classList.add('show'));
 }
 function showOverlay() { requestAnimationFrame(() => overlay.classList.add('show')); }
 function closeOverlay() { overlay.classList.remove('show'); }
@@ -922,12 +963,92 @@ function quote(type, asset, amount, extra = {}) {
 function debit(asset, total) { BAL[asset] = Math.max(0, round(BAL[asset] - total, asset)); }
 function successText(p) {
   if (p.type === 'rookbase')
-    return `*Transfer Sent Instantly!*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nFee: Free (R2R)\nRef: \`${txRef()}\`\n\nFunds have arrived in your recipient's Rookbase wallet.`;
+    return `*Transfer Sent Instantly!*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nFee: Free (R2R)\nRef: \`${p.ref}\`\n\nFunds have arrived in your recipient's Rookbase wallet.`;
   if (p.type === 'bank')
-    return `*Bank payout processing*\n\nTo: *${p.name}*\nCrypto amount: ${fmt(p.amount, p.asset)}\nProvider-quoted NGN payout: ${fmt(p.q.payout, 'NGN')}\nRef: \`${txRef()}\`\n\nThe payout is not confirmed as settled yet. Check Transaction History for its status.`;
-  return `*Transfer Sent — Processing*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nRef: \`${txRef()}\`\n\nYour transfer is being processed.`;
+    return `*Bank payout processing*\n\nTo: *${p.name}*\nCrypto amount: ${fmt(p.amount, p.asset)}\nProvider-quoted NGN payout: ${fmt(p.q.payout, 'NGN')}\nRef: \`${p.ref}\`\n\nThe payout is not confirmed as settled yet. Check Transaction History for its status.`;
+  return `*Transfer Sent — Processing*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nRef: \`${p.ref}\`\n\nYour transfer is being processed.`;
 }
 const TASK_NAMES = { rookbase: 'Send to Rookbase user', wallet: 'Send to crypto wallet', bank: 'Withdraw to bank' };
+
+/* ════════════════════════════════════════════════════════════════════
+   Receipts: every transaction (new or from history) renders to a PNG
+   ════════════════════════════════════════════════════════════════════ */
+const TX_LABEL = { transfer: 'Rookbase transfer', deposit: 'Deposit', swap: 'Swap', bank_payout: 'Bank payout', withdrawal: 'Crypto withdrawal' };
+function txDate(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())} ${d.toLocaleString('en-GB', { month: 'short' })} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+/** Turns a completed payment into a history entry (newest first) and returns it. */
+function recordPayment(p) {
+  const type = { rookbase: 'transfer', wallet: 'withdrawal', bank: 'bank_payout' }[p.type];
+  const ref = p.type === 'rookbase' ? (p.account || p.name)
+    : p.type === 'wallet' ? `${p.chain} · ${short(p.address || '')}` : `${p.bank} · ${p.acct}`;
+  const details = [['Recipient', p.name]];
+  if (p.type === 'rookbase' && p.account) details.push(['Account number', p.account]);
+  if (p.type === 'wallet') details.push(['Network', p.chain], ['Address', short(p.address || '')]);
+  if (p.type === 'bank') details.push(['Bank', p.bank], ['Account number', p.acct], ['Narration', p.reason], ['NGN payout', fmt(p.q.payout, 'NGN')], ['Rate', `1 ${p.asset} = ${p.q.rate.toLocaleString('en-US')} NGN`]);
+  const tx = { id: p.ref, dir: 'debit', amt: p.amount, cur: p.asset, type, status: p.type === 'rookbase' ? 'completed' : 'processing', ref, date: txDate(), fee: p.q.fee, details };
+  TXS.unshift(tx);
+  return tx;
+}
+/** Draws a receipt for a transaction and returns a PNG data URL. */
+function receiptImage(t) {
+  const W = 600, S = 2, PAD = 36, ROW = 36;
+  const debitSide = t.dir === 'debit';
+  const rows = [
+    ['Transaction', TX_LABEL[t.type] || t.type.replace(/_/g, ' ')],
+    // new payments carry their own recipient lines; older history only has the counterparty
+    ...(t.details && t.type !== 'swap' ? [] : [[t.type === 'swap' ? 'Pair' : debitSide ? 'To' : 'From', t.ref]]),
+    ...(t.details || []),
+    ['Amount', fmt(t.amt, t.cur)],
+    ['Fee', t.fee ? fmt(t.fee, t.cur) : 'Free'],
+    ...(debitSide ? [['Total debited', fmt(round(t.amt + (t.fee || 0), t.cur), t.cur)]] : []),
+    ['Reference', t.id],
+    ['Date', t.date],
+  ].filter(([, v]) => v != null && v !== '');
+  const H = 128 + 150 + rows.length * ROW + 110;
+  const c = document.createElement('canvas'); c.width = W * S; c.height = H * S;
+  const x = c.getContext('2d'); x.scale(S, S);
+  const font = (w, s) => `${w} ${s}px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif`;
+  const fit = (s, max) => { s = String(s); if (x.measureText(s).width <= max) return s; while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
+  const dashed = (y) => { x.save(); x.strokeStyle = '#d1d7db'; x.setLineDash([6, 5]); x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke(); x.restore(); };
+
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  // header band
+  x.fillStyle = '#0b5c4a'; x.fillRect(0, 0, W, 128);
+  x.fillStyle = '#25d366'; x.beginPath(); x.arc(PAD + 22, 64, 22, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#0b5c4a'; x.font = font(700, 22); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('R', PAD + 22, 65);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#fff'; x.font = font(700, 24); x.fillText('Rookbase', PAD + 58, 60);
+  x.fillStyle = 'rgba(255,255,255,.78)'; x.font = font(400, 15); x.fillText('Transaction receipt', PAD + 58, 84);
+  // amount + status
+  x.textAlign = 'center';
+  x.fillStyle = '#667781'; x.font = font(400, 15); x.fillText(debitSide ? 'You sent' : 'You received', W / 2, 172);
+  x.fillStyle = '#111b21'; x.font = font(700, 36); x.fillText(fit(`${debitSide ? '-' : '+'}${fmt(t.amt, t.cur)}`, W - PAD * 2), W / 2, 216);
+  const ST = { completed: ['#e7f8ee', '#0a7a46'], processing: ['#fff4dc', '#9a6200'], failed: ['#fde8e8', '#b42318'] }[t.status] || ['#f0f2f5', '#54656f'];
+  x.font = font(600, 13); const label = t.status.toUpperCase(); const pw = x.measureText(label).width + 28;
+  x.fillStyle = ST[0]; x.beginPath(); x.roundRect(W / 2 - pw / 2, 234, pw, 26, 13); x.fill();
+  x.fillStyle = ST[1]; x.fillText(label, W / 2, 252);
+  dashed(278);
+  // detail rows
+  let y = 278 + 30;
+  rows.forEach(([k, v]) => {
+    x.textAlign = 'left'; x.fillStyle = '#667781'; x.font = font(400, 15); x.fillText(k, PAD, y);
+    x.textAlign = 'right'; x.fillStyle = '#111b21'; x.font = font(600, 15); x.fillText(fit(v, W - PAD * 2 - 170), W - PAD, y);
+    y += ROW;
+  });
+  dashed(y - 12);
+  x.textAlign = 'center';
+  x.fillStyle = '#54656f'; x.font = font(400, 14); x.fillText('Thank you for transacting with Rookbase.', W / 2, y + 26);
+  x.fillStyle = '#8696a0'; x.font = font(400, 12.5); x.fillText(`Generated ${txDate()} · support@tryrookbase.io`, W / 2, y + 50);
+  return c.toDataURL('image/png');
+}
+/** Sends a completed payment's receipt (image + success caption) and logs it to history. */
+function sendPaymentReceipt(chat, p, delay) {
+  p.ref = txRef();
+  const tx = recordPayment(p);
+  chat.bot(() => chat.image({ src: receiptImage(tx), caption: successText(p), name: `rookbase-receipt-${tx.id}` }), delay);
+}
 
 /* Legacy handlers reused by both flows (history + account) ------------------ */
 // WhatsApp list messages hold at most 10 rows: 9 transactions + a "Next" row.
@@ -951,17 +1072,17 @@ function sendHistoryList(chat, page = 0) {
     onPick: (id) => {
       if (id === 'history_next') return sendHistoryList(chat, page + 1);
       const t = TXS.find((x) => x.id === id);
+      // Tapping a transaction sends its receipt straight away.
       chat.bot(() => chat.buttons({
-        header: 'Transaction Detail',
-        body: `*Transaction Details*\n\n*Type:* ${t.type.replace(/_/g, ' ')}\n*Amount:* ${fmt(t.amt, t.cur)}\n*Fee:* ${fmt(t.fee, t.cur)}\n*Status:* ${t.status}\n*Ref:* ${t.ref}\n*Date:* ${t.date}`,
-        buttons: [{ id: 'receipt', title: 'Get Receipt' }, { id: 'back_to_menu', title: 'Main Menu' }],
+        image: { src: receiptImage(t), name: `rookbase-receipt-${t.id}` },
+        body: `*${TX_LABEL[t.type] || t.type}* · ${t.status}\n${t.dir === 'debit' ? '-' : '+'}${fmt(t.amt, t.cur)} · ${t.date}\n\n_Tap the receipt to view or save it._`,
+        buttons: [{ id: 'history', title: 'Transaction history' }, { id: 'back_to_menu', title: 'Main Menu' }],
         onReply: (b) => {
-          if (b === 'receipt') {
-            chat.bot(() => chat.text(`*Rookbase Official Receipt*\n-----------------------------\n*Ref:* \`${t.id}\`\n*Type:* ${t.type.replace(/_/g, ' ').toUpperCase()}\n*Amount:* ${fmt(t.amt, t.cur)}\n*Fee:* ${fmt(t.fee, t.cur)}\n*Status:* ${t.status.toUpperCase()}\n*Counterparty:* ${t.ref}\n*Date:* ${t.date}\n-----------------------------\nThank you for transacting with Rookbase.`));
-            chat.queue.then(() => chat.finishTask('View a receipt'));
-          } else FLOWS[chat.id].home(chat);
+          if (b === 'history') { chat.startTask(); return sendHistoryList(chat); }
+          FLOWS[chat.id].home(chat);
         },
-      }));
+      }), 900);
+      chat.queue.then(() => chat.finishTask('View a receipt'));
     },
   }));
 }
@@ -1088,13 +1209,13 @@ const REFINED = {
     if (type === 'rookbase') {
       const asset = f.rb_currency; const amount = amtOr(f.rb_amount, asset);
       const r = resolveRookbase(f.rb_account_number);
-      p = { type, asset, amount, name: r.name, line2: r.account, line3: '' };
+      p = { type, asset, amount, name: r.name, account: r.account, line2: r.account, line3: '' };
     } else if (type === 'wallet') {
       const asset = f.w_currency; const amount = amtOr(f.w_amount, asset); const addr = f.w_wallet_address.trim();
-      p = { type, asset, amount, name: short(addr), line2: `${f.w_network} · ${asset}`, line3: '' };
+      p = { type, asset, amount, name: short(addr), chain: f.w_network, address: addr, line2: `${f.w_network} · ${asset}`, line3: '' };
     } else {
-      const asset = f.b_currency; const amount = amtOr(f.b_amount, asset);
-      p = { type, asset, amount, name: 'JOHN ADEBAYO', line2: `${resolveBankName(f.b_bank_name)} · ${f.b_bank_account_number}`, line3: `Reason: ${f.b_payment_reason}` };
+      const asset = f.b_currency; const amount = amtOr(f.b_amount, asset); const bank = resolveBankName(f.b_bank_name);
+      p = { type, asset, amount, name: 'JOHN ADEBAYO', bank, acct: f.b_bank_account_number, reason: f.b_payment_reason, line2: `${bank} · ${f.b_bank_account_number}`, line3: `Reason: ${f.b_payment_reason}` };
     }
     p.q = quote(type, p.asset, p.amount);
     chat.bot(() => chat.flowMsg({
@@ -1131,7 +1252,7 @@ const REFINED = {
         onSubmit: (f, api) => {
           api.close(); markDone();
           debit(p.asset, p.q.total);
-          chat.bot(() => chat.text(successText(p)), 1300);
+          sendPaymentReceipt(chat, p, 1300);
           chat.queue.then(() => chat.finishTask(TASK_NAMES[p.type]));
         },
       },
@@ -1223,7 +1344,7 @@ const FRAG = {
           chat.userFlowReply('Send money', [['Account number', f.acct], ['Currency', f.cur], ['Amount', f.amt]]);
           const r = resolveRookbase(f.acct);
           chat.bot(() => chat.text(`Recipient resolved: *${r.name}*`), 900);
-          FRAG.confirm(chat, { type: 'rookbase', asset: f.cur, amount: amtOr(f.amt, f.cur), name: r.name });
+          FRAG.confirm(chat, { type: 'rookbase', asset: f.cur, amount: amtOr(f.amt, f.cur), name: r.name, account: r.account });
         } },
       }),
     }));
@@ -1335,7 +1456,7 @@ const FRAG = {
           chat.userFlowReply('Transaction PIN', [['PIN', '••••']]);
           chat.bot(() => chat.text('Processing your transfer...'), 600);
           debit(p.asset, p.q.total);
-          chat.bot(() => chat.text(successText(p)), 1400);
+          sendPaymentReceipt(chat, p, 1400);
           chat.queue.then(() => chat.finishTask(TASK_NAMES[p.type]));
           FRAG.backToMenuButtons(chat);
           chat.ctx = { screen: 'MAIN_MENU' };
@@ -1460,7 +1581,11 @@ const FRAG = {
         if (b !== 'ok') return FRAG.home(chat);
         chat.bot(() => chat.text('Executing swap on the ledger...'), 500);
         debit(from, amt); BAL[to] = round(BAL[to] + recv, to);
-        chat.bot(() => chat.text(`*Swap Completed Successfully!*\n\n*Paid:* ${fmt(amt, from)}\n*Received:* ${fmt(recv, to)}\nRef: \`${txRef()}\`\n\nYour wallet balances have been updated.`), 1300);
+        const tx = { id: txRef(), dir: 'debit', amt, cur: from, type: 'swap', status: 'completed', ref: `${from} → ${to}`, date: txDate(), fee,
+          details: [['Received', fmt(recv, to)], ['Rate', `1 ${from} = ${+rate.toPrecision(6)} ${to}`]] };
+        TXS.unshift(tx);
+        chat.bot(() => chat.image({ src: receiptImage(tx), name: `rookbase-receipt-${tx.id}`,
+          caption: `*Swap Completed Successfully!*\n\n*Paid:* ${fmt(amt, from)}\n*Received:* ${fmt(recv, to)}\nRef: \`${tx.id}\`\n\nYour wallet balances have been updated.` }), 1300);
         chat.queue.then(() => chat.finishTask('Convert / swap'));
         FRAG.backToMenuButtons(chat);
         chat.ctx = { screen: 'MAIN_MENU' };
