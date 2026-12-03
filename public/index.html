@@ -422,6 +422,19 @@ const TXS = [
   { id: 'tx_6e44a7b3', dir: 'debit', amt: 0.001, cur: 'BTC', type: 'swap', status: 'completed', ref: 'BTC → NGN', date: '19 Nov 2026, 18:03', fee: 0.000002 },
   { id: 'tx_5a90f1e0', dir: 'debit', amt: 25, cur: 'USDC', type: 'bank_payout', status: 'processing', ref: 'GTBank · 0123456789', date: '12 Nov 2026, 11:30', fee: 0.5 },
   { id: 'tx_4d07cc12', dir: 'credit', amt: 15000, cur: 'NGN', type: 'transfer', status: 'completed', ref: 'RKB00777001', date: '03 Nov 2026, 08:15', fee: 0 },
+  { id: 'tx_3b81d6a5', dir: 'debit', amt: 10, cur: 'USDT', type: 'withdrawal', status: 'completed', ref: 'TRC20 · TLx4…9QeR', date: '30 Oct 2026, 16:40', fee: 1 },
+  { id: 'tx_2f6c0e98', dir: 'credit', amt: 0.0008, cur: 'BTC', type: 'deposit', status: 'completed', ref: 'BITCOIN · bc1q…7fa', date: '27 Oct 2026, 10:05', fee: 0 },
+  { id: 'tx_1a5e7b34', dir: 'debit', amt: 7500, cur: 'NGN', type: 'transfer', status: 'completed', ref: 'RKB00123456', date: '22 Oct 2026, 19:22', fee: 0 },
+  { id: 'tx_0c9d4f71', dir: 'debit', amt: 40, cur: 'USDC', type: 'swap', status: 'completed', ref: 'USDC → NGN', date: '18 Oct 2026, 13:11', fee: 0.2 },
+  { id: 'tx_f9e2a1c6', dir: 'credit', amt: 100, cur: 'USDC', type: 'deposit', status: 'completed', ref: 'BASE · 0x7a…2d6B', date: '15 Oct 2026, 08:58', fee: 0 },
+  { id: 'tx_e8b17d03', dir: 'debit', amt: 30, cur: 'USDT', type: 'bank_payout', status: 'completed', ref: 'Kuda · 2034567811', date: '10 Oct 2026, 17:30', fee: 0.5 },
+  { id: 'tx_d7a6c2f5', dir: 'credit', amt: 32000, cur: 'NGN', type: 'transfer', status: 'completed', ref: 'RKB00981234', date: '06 Oct 2026, 12:44', fee: 0 },
+  { id: 'tx_c6f5b8e1', dir: 'debit', amt: 0.0005, cur: 'BTC', type: 'withdrawal', status: 'completed', ref: 'BITCOIN · bc1q…e2k9', date: '01 Oct 2026, 09:16', fee: 0.00002 },
+  { id: 'tx_b5e4a9d7', dir: 'debit', amt: 12000, cur: 'NGN', type: 'transfer', status: 'failed', ref: 'RKB00777001', date: '28 Sep 2026, 21:03', fee: 0 },
+  { id: 'tx_a4d3f0c8', dir: 'credit', amt: 75, cur: 'USDT', type: 'deposit', status: 'completed', ref: 'TRC20 · TQ9x…7hPa', date: '24 Sep 2026, 15:37', fee: 0 },
+  { id: 'tx_93c2e1b9', dir: 'debit', amt: 20, cur: 'USDC', type: 'swap', status: 'completed', ref: 'USDC → USDT', date: '19 Sep 2026, 11:50', fee: 0.1 },
+  { id: 'tx_82b1d2aa', dir: 'debit', amt: 5000, cur: 'NGN', type: 'transfer', status: 'completed', ref: 'RKB00123456', date: '15 Sep 2026, 07:29', fee: 0 },
+  { id: 'tx_71a0c39b', dir: 'credit', amt: 0.0012, cur: 'BTC', type: 'swap', status: 'completed', ref: 'NGN → BTC', date: '11 Sep 2026, 18:45', fee: 0 },
 ];
 
 /* ════════════════════════════════════════════════════════════════════
@@ -446,6 +459,9 @@ function expiry(sec = 60) {
 function nowHM() { return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); }
 function txRef() { return 'tx_' + Math.random().toString(16).slice(2, 10); }
 function parseAmt(s) { const v = parseFloat(String(s).replace(/,/g, '')); return isFinite(v) && v > 0 ? v : null; }
+// Survey mode: whatever a tester types, the flow carries on to the normal result.
+const DEFAULT_AMT = { NGN: 5000, BTC: 0.0005, USDT: 10, USDC: 10 };
+function amtOr(s, asset) { return parseAmt(s) ?? DEFAULT_AMT[asset]; }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** WhatsApp chat markdown: *bold* _italic_ ~strike~ `code` */
@@ -852,10 +868,7 @@ function openFlow(chat, firstScreen, { onClose } = {}) {
     }
     function fieldOk(c) {
       const v = (form[c.name] ?? '').toString().trim();
-      if (!v) return false;
-      if (c.min && v.length < c.min) return false;
-      if (c.type === 'number' && parseAmt(v) == null) return false;
-      return true;
+      return !!v; // survey mode: any non-empty value is accepted
     }
     function valid() {
       return screen.children.every((c) => {
@@ -896,10 +909,8 @@ function openFlow(chat, firstScreen, { onClose } = {}) {
    ════════════════════════════════════════════════════════════════════ */
 function resolveRookbase(acct) {
   const a = acct.trim().toUpperCase();
-  if (a === USER.account) return { error: 'You can\'t send money to yourself.' };
   if (RECIPIENTS[a]) return { name: RECIPIENTS[a], account: a };
-  if (/^RKB\d{8}$/.test(a)) return { name: 'Emeka Nwosu', account: a };
-  return { error: `No Rookbase user found for ${acct}.` };
+  return { name: 'Emeka Nwosu', account: a }; // survey mode: any input resolves
 }
 function resolveBankName(bankId) { return (BANKS.find((b) => b.id === bankId) || {}).title || 'Bank'; }
 function quote(type, asset, amount, extra = {}) {
@@ -908,7 +919,7 @@ function quote(type, asset, amount, extra = {}) {
   const fee = PAYOUT_FEE[asset];
   return { fee, total: round(amount + fee, asset), rate: RATE_NGN[asset], payout: Math.round(amount * RATE_NGN[asset] * 100) / 100, expires: expiry() };
 }
-function debit(asset, total) { BAL[asset] = round(BAL[asset] - total, asset); }
+function debit(asset, total) { BAL[asset] = Math.max(0, round(BAL[asset] - total, asset)); }
 function successText(p) {
   if (p.type === 'rookbase')
     return `*Transfer Sent Instantly!*\n\nTo: *${p.name}*\nAmount: ${fmt(p.amount, p.asset)}\nFee: Free (R2R)\nRef: \`${txRef()}\`\n\nFunds have arrived in your recipient's Rookbase wallet.`;
@@ -919,24 +930,26 @@ function successText(p) {
 const TASK_NAMES = { rookbase: 'Send to Rookbase user', wallet: 'Send to crypto wallet', bank: 'Withdraw to bank' };
 
 /* Legacy handlers reused by both flows (history + account) ------------------ */
-function sendHistorySize(chat) {
-  chat.bot(() => chat.list({
-    header: 'Transaction History', body: 'How many transactions would you like to view?', button: 'Choose range',
-    sections: [{ title: 'Range', rows: [
-      { id: 'history_this_month', title: 'This month', description: 'Transactions from this month' },
-      { id: 'history_last_month', title: 'Last month', description: 'Transactions from last month' },
-      { id: 'history_last_3_months', title: 'Last 3 months', description: 'Recent transaction history' },
-    ] }],
-    onPick: () => sendHistoryList(chat),
+// WhatsApp list messages hold at most 10 rows: 9 transactions + a "Next" row.
+const HISTORY_PAGE = 9;
+function sendHistoryList(chat, page = 0) {
+  const start = page * HISTORY_PAGE;
+  const slice = TXS.slice(start, start + HISTORY_PAGE);
+  const more = start + HISTORY_PAGE < TXS.length;
+  const pages = Math.ceil(TXS.length / HISTORY_PAGE);
+  const rows = slice.map((t) => ({
+    id: t.id, title: `${t.dir === 'debit' ? '-' : '+'}${fmt(t.amt, t.cur)}`, description: `${t.type.replace('_', ' ')} - ${t.status} - ${t.date}`,
   }));
-}
-function sendHistoryList(chat) {
+  if (more) rows.push({ id: 'history_next', title: 'Next ›', description: `Show older transactions (page ${page + 2} of ${pages})` });
   chat.bot(() => chat.list({
-    header: 'Recent Transactions', body: 'Here are your recent transactions. Tap one to view details.', button: 'View transactions',
-    sections: [{ title: 'Transactions', rows: TXS.map((t) => ({
-      id: t.id, title: `${t.dir === 'debit' ? '-' : '+'}${fmt(t.amt, t.cur)}`, description: `${t.type.replace('_', ' ')} - ${t.status} - ${t.date}`,
-    })) }],
+    header: 'Transaction History',
+    body: page === 0
+      ? 'Here are your most recent transactions. Tap one to view details.'
+      : `Older transactions, page ${page + 1} of ${pages}. Tap one to view details.`,
+    button: 'View transactions',
+    sections: [{ title: 'Transactions', rows }],
     onPick: (id) => {
+      if (id === 'history_next') return sendHistoryList(chat, page + 1);
       const t = TXS.find((x) => x.id === id);
       chat.bot(() => chat.buttons({
         header: 'Transaction Detail',
@@ -1002,7 +1015,7 @@ const REFINED = {
   },
   onText(chat, t) {
     if (/^(hi|hello|hey|menu|start|send|balance|cancel)\b/.test(t)) return REFINED.home(chat);
-    if (/^history/.test(t)) { chat.startTask(); return sendHistorySize(chat); }
+    if (/^history/.test(t)) { chat.startTask(); return sendHistoryList(chat); }
     track('not_understood', chat.id, t);
     chat.bot(() => chat.text('I didn\'t understand that. Type *menu* or *send* to open Rookbase.'));
   },
@@ -1027,7 +1040,7 @@ const REFINED = {
             setTimeout(() => {
               api.close(); markDone();
               chat.userFlowReply('Rookbase', [['Action', id === 'history' ? 'Transaction history' : 'Account numbers']]);
-              if (id === 'history') sendHistorySize(chat); else sendAccount(chat);
+              if (id === 'history') sendHistoryList(chat); else sendAccount(chat); // Flow 1: no range step
             }, 250);
           } },
       ],
@@ -1071,24 +1084,19 @@ const REFINED = {
 
   /** Mirrors src/send-flow/prepare.ts: validate, quote, then send CONFIRM_AND_PAY. */
   prepare(chat, type, f) {
-    const RETRY = '\n\nType *send* to try again.';
-    const fail = (m) => chat.bot(() => chat.text(m + RETRY), 900);
     let p;
     if (type === 'rookbase') {
-      const amount = parseAmt(f.rb_amount); const asset = f.rb_currency;
+      const asset = f.rb_currency; const amount = amtOr(f.rb_amount, asset);
       const r = resolveRookbase(f.rb_account_number);
-      if (r.error) return fail(r.error);
       p = { type, asset, amount, name: r.name, line2: r.account, line3: '' };
     } else if (type === 'wallet') {
-      const asset = f.w_currency; const amount = parseAmt(f.w_amount); const addr = f.w_wallet_address.trim();
-      if (addr.length < 20) return fail('That address could not be confirmed as a crypto wallet. Check it and try again.');
+      const asset = f.w_currency; const amount = amtOr(f.w_amount, asset); const addr = f.w_wallet_address.trim();
       p = { type, asset, amount, name: short(addr), line2: `${f.w_network} · ${asset}`, line3: '' };
     } else {
-      const asset = f.b_currency; const amount = parseAmt(f.b_amount);
+      const asset = f.b_currency; const amount = amtOr(f.b_amount, asset);
       p = { type, asset, amount, name: 'JOHN ADEBAYO', line2: `${resolveBankName(f.b_bank_name)} · ${f.b_bank_account_number}`, line3: `Reason: ${f.b_payment_reason}` };
     }
     p.q = quote(type, p.asset, p.amount);
-    if (p.q.total > BAL[p.asset]) return fail(`Insufficient ${p.asset} balance. Available: ${fmt(BAL[p.asset], p.asset)}.`);
     chat.bot(() => chat.flowMsg({
       body: 'Review your transfer and enter your PIN to authorize it.',
       cta: 'Review & pay',
@@ -1158,16 +1166,15 @@ const FRAG = {
     if (id === 'check_balance') return FRAG.balance(chat);
     if (id === 'send') return FRAG.sendType(chat);
     if (id === 'convert') return FRAG.convertSource(chat);
-    if (id === 'transaction_history') return sendHistorySize(chat);
-    if (id === 'my_account') return sendAccount(chat);
+    if (id === 'transaction_history') return sendHistoryList(chat);
+    if (id === 'my_account') return FRAG.account(chat);
     if (id === 'support') { chat.bot(() => chat.text('Contact Rookbase support at support@tryrookbase.io.')); chat.queue.then(() => chat.finishTask('Contact support')); }
   },
   onText(chat, t) {
-    if (chat.ctx.screen === 'CONVERT_AMOUNT' && !/^(menu|cancel)$/.test(t)) return FRAG.convertAmount(chat, t);
     if (/^(hi|hello|hey|menu|start|cancel)\b/.test(t)) return FRAG.home(chat);
     if (/^send/.test(t)) { chat.startTask(); return FRAG.sendType(chat); }
     if (/^balance/.test(t)) { chat.startTask(); return FRAG.balance(chat); }
-    if (/^history/.test(t)) { chat.startTask(); return sendHistorySize(chat); }
+    if (/^history/.test(t)) { chat.startTask(); return sendHistoryList(chat); }
     if (/^convert|^swap/.test(t)) { chat.startTask(); return FRAG.convertSource(chat); }
     track('not_understood', chat.id, t, { screen: chat.ctx.screen || 'MAIN_MENU' });
     chat.bot(() => chat.text(`I didn't understand that. You're on the *${chat.ctx.screen || 'MAIN_MENU'}* screen — please use the buttons or type *menu* to start over.`));
@@ -1181,7 +1188,7 @@ const FRAG = {
       header: 'Your Balances',
       body: ['NGN', 'BTC', 'USDT', 'USDC'].map((a) => `*${a}*: ${fmt(BAL[a], a)}`).join('\n'),
       footer: 'Tap the button below to go back to the menu.',
-      buttons: [{ id: 'back_to_menu', title: '⬅️ Main Menu' }],
+      buttons: [{ id: 'back_to_menu', title: 'Main Menu' }],
       onReply: () => FRAG.home(chat),
     }));
     chat.queue.then(() => chat.finishTask('Check balance'));
@@ -1215,9 +1222,8 @@ const FRAG = {
           api.close(); markDone();
           chat.userFlowReply('Send money', [['Account number', f.acct], ['Currency', f.cur], ['Amount', f.amt]]);
           const r = resolveRookbase(f.acct);
-          if (r.error) return chat.bot(() => chat.text(`❌ *Recipient resolution failed.*\n\n${r.error}\n\nPlease check the details and try again, or type *cancel* to go back.`));
           chat.bot(() => chat.text(`Recipient resolved: *${r.name}*`), 900);
-          FRAG.confirm(chat, { type: 'rookbase', asset: f.cur, amount: parseAmt(f.amt), name: r.name });
+          FRAG.confirm(chat, { type: 'rookbase', asset: f.cur, amount: amtOr(f.amt, f.cur), name: r.name });
         } },
       }),
     }));
@@ -1235,7 +1241,7 @@ const FRAG = {
         footer: { label: 'Continue', onSubmit: (f, api) => {
           api.close(); markDone();
           chat.userFlowReply('Amount', [['Currency', f.cur], ['Amount', f.amt]]);
-          FRAG.walletAddress(chat, f.cur, parseAmt(f.amt));
+          FRAG.walletAddress(chat, f.cur, amtOr(f.amt, f.cur));
         } },
       }),
     }));
@@ -1251,7 +1257,6 @@ const FRAG = {
           api.close(); markDone();
           chat.userFlowReply('Wallet address', [['Address', f.addr]]);
           const addr = f.addr.trim();
-          if (addr.length < 20) return chat.bot(() => chat.text('❌ *Recipient resolution failed.*\n\nThat address could not be confirmed as a crypto wallet.\n\nPlease check the details and try again, or type *cancel* to go back.'));
           const nets = NETWORKS[asset];
           if (nets.length === 1) return FRAG.confirm(chat, { type: 'wallet', asset, amount, name: short(addr), chain: nets[0], address: addr });
           chat.ctx = { screen: 'SEND_CHAIN_SELECT' };
@@ -1274,12 +1279,13 @@ const FRAG = {
           { t: 'radio', name: 'cur', label: 'Withdraw from', required: true, options: ['BTC', 'USDT', 'USDC'].map((c) => ({ id: c, title: c })) },
           { t: 'input', name: 'amt', label: 'Crypto amount', type: 'number', required: true },
           { t: 'dropdown', name: 'bank', label: 'Bank', required: true, options: BANKS },
-          { t: 'input', name: 'acct', label: 'Account number', helper: '10 digits', min: 10, max: 10, required: true },
+          { t: 'input', name: 'acct', label: 'Account number', helper: '10 digits', max: 10, required: true },
+          { t: 'input', name: 'reason', label: 'Narration', helper: 'e.g. rent, school fees', max: 60, required: true },
         ],
         footer: { label: 'Continue', onSubmit: (f, api) => {
           api.close(); markDone();
           const bank = resolveBankName(f.bank);
-          chat.userFlowReply('Bank payout', [['Withdraw from', f.cur], ['Amount', f.amt], ['Bank', bank], ['Account number', f.acct]]);
+          chat.userFlowReply('Bank payout', [['Withdraw from', f.cur], ['Amount', f.amt], ['Bank', bank], ['Account number', f.acct], ['Narration', f.reason]]);
           chat.ctx = { screen: 'SEND_BANK_NAME_CONFIRM' };
           chat.bot(() => chat.buttons({
             header: 'Confirm recipient',
@@ -1287,8 +1293,7 @@ const FRAG = {
             buttons: [{ id: 'yes', title: 'Yes, continue' }, { id: 'no', title: 'No, re-enter' }],
             onReply: (b) => {
               if (b === 'no') return FRAG.send_bank(chat);
-              chat.ctx = { screen: 'SEND_PAYOUT_REASON', bank: { cur: f.cur, amt: parseAmt(f.amt), bank, acct: f.acct } };
-              chat.bot(() => chat.text('What is this payment for? _(e.g. rent, school fees)_\n\n_Type *cancel* to return to the menu._'));
+              FRAG.confirm(chat, { type: 'bank', asset: f.cur, amount: amtOr(f.amt, f.cur), name: 'JOHN ADEBAYO', bank, acct: f.acct, reason: f.reason });
             },
           }), 1000);
         } },
@@ -1297,9 +1302,6 @@ const FRAG = {
   },
   confirm(chat, p) {
     p.q = quote(p.type, p.asset, p.amount);
-    if (p.q.total > BAL[p.asset]) {
-      return chat.bot(() => chat.text(`❌ *Insufficient balance.*\n\nYour available *${p.asset}* balance is ${fmt(BAL[p.asset], p.asset)}.\n\nType *send* to try again or *menu* to go back.`));
-    }
     chat.ctx = { screen: 'SEND_CONFIRM' };
     const typeLabel = p.type === 'rookbase' ? 'Rookbase User (Internal)' : p.type === 'bank' ? 'Bank Payout (crypto to NGN)' : 'External Crypto';
     const feeLabel = p.type === 'rookbase' ? 'Fee' : p.type === 'bank' ? 'Quoted total fee' : 'Estimated total fee';
@@ -1342,30 +1344,109 @@ const FRAG = {
     }));
   },
 
-  /* --- Convert --- */
-  convertSource(chat) {
-    chat.ctx = { screen: 'CONVERT_SOURCE_ASSET' };
-    chat.bot(() => chat.list({
-      header: 'Convert Balances', body: 'Which balance would you like to convert from?', button: 'Choose asset',
-      sections: [{ title: 'From', rows: ['NGN', 'BTC', 'USDT', 'USDC'].map((a) => ({ id: a, title: a, description: `Available: ${fmt(BAL[a], a)}` })) }],
-      onPick: (from) => {
-        chat.ctx = { screen: 'CONVERT_DEST_ASSET' };
-        chat.bot(() => chat.list({
-          header: 'Convert Balances', body: `Converting from *${from}*.\n\nWhich currency would you like to receive?`, button: 'Choose asset',
-          sections: [{ title: 'To', rows: ['NGN', 'BTC', 'USDT', 'USDC'].filter((a) => a !== from).map((a) => ({ id: a, title: a })) }],
-          onPick: (to) => {
-            chat.ctx = { screen: 'CONVERT_AMOUNT', from, to };
-            chat.bot(() => chat.text(`*Convert ${from}*\n\nEnter the amount to convert.\nAvailable: ${fmt(BAL[from], from)}\n\n_Type *cancel* to return to the menu._`));
-          },
-        }));
+  /* --- My Account: everything visible in one message, actions are WhatsApp Flows --- */
+  account(chat) {
+    chat.ctx = { screen: 'MY_ACCOUNT' };
+    const addrs = FRAG.addrs.map((a) => `*${a.asset}* · ${a.net}\n\`${a.addr}\``).join('\n\n');
+    const ngn = FRAG.ngn
+      ? `*NGN bank account*\n${FRAG.ngn.bank} · \`${FRAG.ngn.acct}\`\n${FRAG.ngn.name}`
+      : '*NGN bank account*\nNot set up yet. Verify your BVN to get one.';
+    const buttons = [{ id: 'create_addr', title: 'Create address' }];
+    if (!FRAG.ngn) buttons.push({ id: 'ngn', title: 'Get NGN account' });
+    buttons.push({ id: 'back_to_menu', title: 'Main Menu' });
+    chat.bot(() => chat.buttons({
+      header: 'My Account',
+      body: `*Rookbase account number*\n\`${USER.account}\`\n_Share it with any Rookbase user to receive money instantly and free._\n\n${ngn}\n\n*Deposit addresses*\n${addrs}\n\n_Only send the matching asset on the matching network._`,
+      buttons,
+      onReply: (b) => {
+        if (b === 'create_addr') { chat.startTask(); return FRAG.createAddress(chat); }
+        if (b === 'ngn') { chat.startTask(); return FRAG.ngnAccount(chat); }
+        FRAG.home(chat);
       },
     }));
+    chat.queue.then(() => chat.finishTask('View account details'));
   },
-  convertAmount(chat, t) {
-    const { from, to } = chat.ctx;
-    const amt = parseAmt(t);
-    if (!amt) return chat.bot(() => chat.text(`❌ *Invalid amount.*\n\nPlease enter a positive number (e.g. 5000${from === 'BTC' ? ' or 0.001' : ''}).\n\nTry again or type *cancel* to go back.`));
-    if (amt > BAL[from]) return chat.bot(() => chat.text(`❌ *Insufficient balance.*\n\nYour available *${from}* balance is ${fmt(BAL[from], from)}.\n\nEnter a smaller amount or type *cancel* to go back.`));
+  addrs: [
+    { asset: 'USDT', net: 'TRC20', addr: 'TQ9xK2mVb7eLr4WJ5aNfQ8cZy3Hd7hPa' },
+    { asset: 'BTC', net: 'BITCOIN', addr: 'bc1q8n4c0yq7k3v9xw2m5h6tjz4r0d2e8lp9s7fa' },
+  ],
+  ngn: null,
+  createAddress(chat) {
+    chat.ctx = { screen: 'CREATE_ADDRESS' };
+    chat.bot(() => chat.flowMsg({
+      body: 'Pick an asset and network to get a deposit address.', cta: 'Create address',
+      open: (markDone) => openFlow(chat, {
+        title: 'Create address',
+        children: [
+          { t: 'chips', name: 'asset', label: 'Asset', required: true, options: ['USDT', 'USDC', 'BTC'].map((a) => ({ id: a, title: a })) },
+          { t: 'dropdown', name: 'net', label: 'Network', required: true, visible: (f) => !!f.asset,
+            options: (f) => (NETWORKS[f.asset] || []).map((n) => ({ id: n, title: n })) },
+        ],
+        footer: { label: 'Create address', onSubmit: (f, api) => {
+          api.close(); markDone();
+          const net = (NETWORKS[f.asset] || []).includes(f.net) ? f.net : NETWORKS[f.asset][0];
+          chat.userFlowReply('Create address', [['Asset', f.asset], ['Network', net]]);
+          const addr = f.asset === 'BTC' ? 'bc1qr7m2k9x4v8n3c6t0w5p1h2j8l4s9d3f6g7a2' : net === 'TRC20' ? 'TMk3Zp8VqW2nR6yL9cB4xH7jD1fG5sA3eP' : '0x7a3F9c21bE04d5A8e6C3F1b29D07c4E8a51F2d6B';
+          FRAG.addrs = FRAG.addrs.filter((a) => !(a.asset === f.asset && a.net === net)).concat({ asset: f.asset, net, addr });
+          chat.bot(() => chat.text(`*${f.asset} deposit address* · ${net}\n\n\`${addr}\`\n\nOnly send ${f.asset} on ${net} to this address.`), 900);
+          chat.queue.then(() => chat.finishTask('Create deposit address'));
+          FRAG.backToMenuButtons(chat);
+        } },
+      }),
+    }));
+  },
+  ngnAccount(chat) {
+    chat.ctx = { screen: 'NGN_ACCOUNT' };
+    chat.bot(() => chat.flowMsg({
+      body: 'An NGN bank account needs a verified BVN. Verify once to get your dedicated account number.', cta: 'Verify BVN',
+      open: (markDone) => openFlow(chat, {
+        title: 'Verify BVN',
+        children: [
+          { t: 'body', text: 'Your BVN is only used to verify your identity.' },
+          { t: 'input', name: 'bvn', label: 'BVN', helper: '11 digits', type: 'password', max: 11, required: true },
+        ],
+        footer: { label: 'Verify', onSubmit: (f, api) => {
+          api.close(); markDone();
+          chat.userFlowReply('Verify BVN', [['BVN', '•••••••••••']]);
+          FRAG.ngn = { bank: 'Wema Bank', acct: '8123456789', name: 'ADA OKAFOR' };
+          chat.bot(() => chat.text(`*Your NGN account is ready*\n\n*Bank:* ${FRAG.ngn.bank}\n*Account number:* \`${FRAG.ngn.acct}\`\n*Name:* ${FRAG.ngn.name}\n\nNaira sent to this account lands in your Rookbase NGN balance.`), 1100);
+          chat.queue.then(() => chat.finishTask('Get NGN account'));
+          FRAG.backToMenuButtons(chat);
+        } },
+      }),
+    }));
+  },
+
+  /* --- Convert --- */
+  /** One WhatsApp Flow screen: balances (toggle), from, to, amount. */
+  convertSource(chat) {
+    chat.ctx = { screen: 'CONVERT' };
+    const ASSETS = ['NGN', 'BTC', 'USDT', 'USDC'];
+    chat.bot(() => chat.flowMsg({
+      header: 'Convert / Swap', body: 'Choose what to convert from and to, and how much.', cta: 'Convert',
+      open: (markDone) => openFlow(chat, {
+        title: 'Convert',
+        children: [
+          { t: 'optin', name: 'show_balance', label: 'Show balances' },
+          { t: 'caption', visible: (f) => f.show_balance, text: () => `**NGN** ${plain(BAL.NGN, 'NGN')} · **BTC** ${plain(BAL.BTC, 'BTC')}` },
+          { t: 'caption', visible: (f) => f.show_balance, text: () => `**USDC** ${plain(BAL.USDC, 'USDC')} · **USDT** ${plain(BAL.USDT, 'USDT')}` },
+          { t: 'caption', visible: (f) => !f.show_balance, text: '**NGN** •••• · **BTC** •••• · **USDC** •••• · **USDT** ••••' },
+          { t: 'space' },
+          { t: 'dropdown', name: 'from', label: 'From', required: true, options: ASSETS.map((a) => ({ id: a, title: a })) },
+          { t: 'dropdown', name: 'to', label: 'To', required: true, options: (f) => ASSETS.filter((a) => a !== f.from).map((a) => ({ id: a, title: a })) },
+          { t: 'input', name: 'amt', label: 'Amount', type: 'number', required: true },
+        ],
+        footer: { label: 'Review swap', onSubmit: (f, api) => {
+          api.close(); markDone();
+          const to = f.to === f.from ? ASSETS.find((a) => a !== f.from) : f.to;
+          chat.userFlowReply('Convert', [['From', f.from], ['To', to], ['Amount', f.amt]]);
+          FRAG.convertAmount(chat, f.amt, f.from, to);
+        } },
+      }),
+    }));
+  },
+  convertAmount(chat, t, from, to) {
+    const amt = amtOr(t, from);
     const ngn = (a) => (a === 'NGN' ? 1 : RATE_NGN[a]);
     const rate = ngn(from) / ngn(to);
     const fee = round(amt * 0.005, from);
@@ -1378,7 +1459,7 @@ const FRAG = {
       onReply: (b) => {
         if (b !== 'ok') return FRAG.home(chat);
         chat.bot(() => chat.text('Executing swap on the ledger...'), 500);
-        BAL[from] = round(BAL[from] - amt, from); BAL[to] = round(BAL[to] + recv, to);
+        debit(from, amt); BAL[to] = round(BAL[to] + recv, to);
         chat.bot(() => chat.text(`*Swap Completed Successfully!*\n\n*Paid:* ${fmt(amt, from)}\n*Received:* ${fmt(recv, to)}\nRef: \`${txRef()}\`\n\nYour wallet balances have been updated.`), 1300);
         chat.queue.then(() => chat.finishTask('Convert / swap'));
         FRAG.backToMenuButtons(chat);
@@ -1387,16 +1468,6 @@ const FRAG = {
     }), 900);
   },
 };
-// payout reason is a free-text step in the fragmented bank flow
-const _fragOnText = FRAG.onText;
-FRAG.onText = (chat, t, raw) => {
-  if (chat.ctx.screen === 'SEND_PAYOUT_REASON' && !/^(menu|cancel)$/.test(t)) {
-    const b = chat.ctx.bank;
-    return FRAG.confirm(chat, { type: 'bank', asset: b.cur, amount: b.amt, name: 'JOHN ADEBAYO', bank: b.bank, acct: b.acct, reason: raw });
-  }
-  return _fragOnText(chat, t);
-};
-
 const FLOWS = { A: REFINED, B: FRAG };
 
 /* ════════════════════════════════════════════════════════════════════
